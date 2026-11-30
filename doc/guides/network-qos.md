@@ -134,3 +134,96 @@ compliance and safety certification are not guaranteed.
 
 - [Integration and Operations Reference](network-qos-reference.md): observation contracts, environment variables, supported scope and error handling.
 - [Simulator walkthrough](../../examples/QoSNetworkSimulator/README.md): installation, running the example and reading its dashboard.
+
+## Deployment Considerations
+
+### Separate the Demo from the Service
+
+The Web, DemoControl, wireless Simulator and comparison workers demonstrate QoS;
+they are **not required production components**. Deploy the QoS-enabled Pullpiri
+common modules, ActionController and NodeAgent, the separate `qos-network-manager`
+process, actual workload Models and a trusted observation reporter instead.
+
+The current QoS RPC supports loopback only. ActionController's QoS client and the
+reporter must reach the Manager through a shared host-local loopback arrangement.
+Containers have different `127.0.0.1` endpoints unless they share the appropriate
+network namespace. Do not assume authenticated remote-node transport or automatic
+multi-node QoS routing is implemented.
+
+### Select the Network Interface and Scope
+
+Prepare an operator-owned JSON file and select it with `PULLPIRI_QOS_CONFIG`.
+This example must be adapted to a **previously provisioned network**:
+
+```json
+{
+  "namespace": "service-net",
+  "egressInterface": "qos-out0",
+  "budgetMbps": 100
+}
+```
+
+| Field | Deployment meaning |
+|---|---|
+| `namespace` | Existing network namespace entered through `ip netns exec`. The configuration does not create it. |
+| `egressInterface` | Egress interface **inside that namespace** on which limits are applied. Managed packets must actually traverse this direction. |
+| `budgetMbps` | Operator-approved total allocation ceiling, not automatic physical-link or available-bandwidth measurement. |
+
+Design the packet path before choosing an interface. Receiver traffic requires an
+appropriate upstream egress control point, such as a routed/veth path; this code
+does not automatically redirect arbitrary host ingress or provision networking.
+Do not copy the demo's `ppq-managed-input` / `out0` names into a service deployment.
+
+### Configure Services and Permissions
+
+Example service environment values follow. The Package placement node must match
+the actual node identity supplied as `PULLPIRI_QOS_NODE`.
+
+```ini
+# qos-network-manager service
+PULLPIRI_QOS_CONFIG=/etc/pullpiri/qos-network.json
+PULLPIRI_QOS_NODE=vehicle-node-01
+PULLPIRI_QOS_NAMESPACES=service-net
+PULLPIRI_QOS_LISTEN=127.0.0.1:50093
+
+# ActionController and observation reporter
+PULLPIRI_QOS_ENDPOINT=http://127.0.0.1:50093
+```
+
+For container deployment, mount configuration read-only, provide access to the
+intended `/run/netns`, install `ip` and `tc`, and validate the privileges needed
+for namespace entry and queue management under the chosen runtime/security policy.
+Do not grant unrestricted privileged access simply to suppress errors. Use a
+dedicated control point rather than competing with another qdisc owner or sharing
+management/safety-critical interfaces. Validate conflicts and recovery first.
+Configuration is loaded at startup; apply changes during maintenance after
+cleaning up affected workloads.
+
+Running Models in a selected namespace separately requires NodeAgent's
+`PULLPIRI_NAMESPACE_ALLOWLIST` and the Model metadata annotation
+`io.pullpiri.network-namespace`. Workload and shaping namespaces can differ
+depending on the packet path. Manager configuration does not connect workloads
+to the network automatically.
+
+### Supply Real Observations and Capacity
+
+Replace demo CONFIG and the simulated clock with actual offered demand, cumulative
+received bytes and remaining business time. Deadline needs an approved download
+target and a valid `secondsLeft` for the real completion requirement. Provide a
+node-local reporter independent of the Web and refresh complete
+`ReportObservations` batches covering registered Models.
+
+If `PULLPIRI_QOS_CAPACITY_FILE` is configured, a trusted external provider must
+refresh `capacityMbps` and `observedUnixMs`. Without it, the Manager uses the JSON
+budget; it does not measure wireless capacity automatically. Observations older
+than five seconds are rejected and values are capped by the budget. The kernel
+plan retains a positive minimum budget, so capacity zero is not a complete block.
+Link-disconnection handling and vehicle-signal validation belong to the deployment.
+
+### Validate Before Deployment
+
+- One network scope and at most 15 distinct IPv4 TCP destination-port flows are supported per Manager. Do not assume UDP, automatic application classification or multi-interface management.
+- Verify workload readiness, actual packet paths, classifiers, kernel readback and receiver counters together. `verified` alone is not throughput evidence.
+- Exercise rollback after registration failure, queue cleanup on termination and Model re-registration after Manager restart. Persistent registration replay is not provided.
+- Monitor observation loss, link degradation, process failures and network conflicts. Define recovery procedures and assess whether retaining the last configuration on stale observations is safe for the actual service.
+- Authenticated remote control, throughput/latency guarantees and safety certification are not provided. **Completion by the Deadline is not guaranteed.** Do not treat the demo deployment as a validated production design.

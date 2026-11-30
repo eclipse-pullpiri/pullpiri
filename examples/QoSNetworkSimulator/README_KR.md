@@ -43,7 +43,28 @@ Deploy를 일부 해제하면 선택한 Model 유형 수에 따라 Model 수도 
 있습니다. 용량이 회복되면 남은 다운로드 크기와 시간에 맞춰 Deadline 수요를 다시
 계산합니다. 화면의 할당 목표와 실제 수신 속도는 손실·재전송 때문에 다를 수 있습니다.
 
-## 문서 읽는 순서
+## 데모 화면
+
+Web은 제품 QoS를 설명하고 비교하기 위한 데모이며 실제 서비스 배포의 필수 구성요소가
+아닙니다. 아래 캡처는 화면 구성을 보여 줍니다. 캡처 속 수치는 촬영 시 설정이므로
+실행 시에는 문서의 기본값과 저장한 CONFIG를 기준으로 확인하세요.
+
+### Web Dashboard
+
+![Original과 Pullpiri의 QoS를 비교하는 Web Dashboard](docs/images/overview.png)
+
+두 비교군의 실제 RX, 할당 목표, 다운로드 진행률을 함께 확인합니다. Internal은
+수집된 호출 활동을 보여 주며, 할당 목표가 실제 처리량이나 완료 시간을 보장하지는 않습니다.
+
+### CONFIG Settings
+
+![Model QoS와 무선 용량 및 주행 조건을 지정하는 CONFIG](docs/images/configuration.png)
+
+배포할 Model, QoS 등급, 송신 상한, 선택적 Min, 다운로드 크기와 무선·주행 조건을
+지정합니다. 각 항목은 [CONFIG 사용법](CONFIGURATION_KR.md)에서 설명합니다.
+이 화면은 데모 조건을 설정하는 것이며 실제 네트워크 인터페이스를 생성·배치하는 도구는 아닙니다.
+
+## 문서 안내
 
 1. [설치 및 초기 설정](INSTALL_RUN_KR.md): 준비물, 빌드, 서비스 설정과 첫 실행 순서입니다.
 2. [화면과 CONFIG 사용법](CONFIGURATION_KR.md): 4가지 Model 유형의 설정, 비교군, 그래프를 읽는 방법입니다.

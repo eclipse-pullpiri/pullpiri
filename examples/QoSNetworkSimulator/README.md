@@ -43,7 +43,29 @@ When capacity recovers, the allocator recalculates Deadline demand from remainin
 bytes and time. Allocations are targets: loss and retransmission can make measured
 receiver throughput lower.
 
-## Suggested reading order
+## Demo Screens
+
+The Web is a demonstration of product QoS, not a production deployment component.
+The captures below illustrate the dashboard and CONFIG layout. Values shown are
+capture-time settings; use the documented defaults and your saved CONFIG for a run.
+
+### Web Dashboard
+
+![QoS demo dashboard comparing Original and Pullpiri](docs/images/overview.png)
+
+Compare Original and Pullpiri receiver throughput, allocation targets and download
+progress. The Internal panel shows captured call activity; an allocation target
+is not a guarantee of measured throughput or completion time.
+
+### CONFIG Settings
+
+![CONFIG dialog for Model QoS, radio capacity and driving settings](docs/images/configuration.png)
+
+CONFIG selects Model deployment, QoS levels, source ceilings, optional minima,
+download sizes and radio/driving conditions. See [Screens and CONFIG](CONFIGURATION.md)
+for the meaning of each field. These settings control the demo, not production NIC provisioning.
+
+## Documentation
 
 1. [Installation and initial configuration](INSTALL_RUN.md): prerequisites, builds and first start.
 2. [Screens and CONFIG](CONFIGURATION.md): Model settings, branches and graph interpretation.

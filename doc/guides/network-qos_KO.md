@@ -135,3 +135,90 @@ Deadline은 완료 기한을 목표로 대역폭을 조정하지만 **기한내�
 
 - [연동 및 운영 Reference](network-qos-reference_KO.md): 관측 보고 형식, 환경변수, 지원 범위와 오류 처리입니다.
 - [Simulator 사용법](../../examples/QoSNetworkSimulator/README_KR.md): 설치부터 실행과 화면 확인까지 안내합니다.
+
+## Deployment Considerations
+
+### 데모와 실제 서비스의 구분
+
+Web, DemoControl, 외부 무선 Simulator와 비교용 송수신 워커는 **QoS 설명을 위한
+데모 구성**입니다. 실제 서비스에서는 이들을 필수 구성으로 배포하지 않습니다.
+대신 QoS를 지원하는 Pullpiri 공통 모듈·ActionController·NodeAgent와 별도 프로세스인
+`qos-network-manager`를 배포하고, 실제 Model과 신뢰할 수 있는 관측 보고자를 연결합니다.
+
+현재 QoS RPC는 loopback만 지원합니다. ActionController의 QoS 호출과 보고자가
+Manager에 접근할 수 있도록 동일 호스트의 loopback을 공유하는 배치를 사용해야 합니다.
+서로 다른 컨테이너의 `127.0.0.1`은 네트워크 namespace를 공유하지 않으면 서로 다른
+주소입니다. 원격 노드 간 인증 통신이나 다중 노드의 자동 QoS 라우팅을 전제로 배포하지 마세요.
+
+### 네트워크 인터페이스와 제어 범위 지정
+
+운영자가 QoSManager용 JSON 파일을 준비하고 `PULLPIRI_QOS_CONFIG`로 지정합니다.
+다음은 **미리 구성된 네트워크에 맞춰 바꿔야 하는 설정 예시**입니다.
+
+```json
+{
+  "namespace": "service-net",
+  "egressInterface": "qos-out0",
+  "budgetMbps": 100
+}
+```
+
+| 항목 | 실제 배포 시 확인할 내용 |
+|---|---|
+| `namespace` | Manager가 `ip netns exec`로 접근할 기존 network namespace 이름입니다. 설정만으로 namespace를 생성하지 않습니다. |
+| `egressInterface` | **해당 namespace 안에서** 속도 제한을 적용할 egress 인터페이스입니다. 실제 관리 대상 패킷이 이 방향을 통과해야 합니다. |
+| `budgetMbps` | 운영자가 허용한 총 배분 상한입니다. 물리 링크 속도나 실측 가용량을 자동으로 알아내는 값이 아닙니다. |
+
+호스트의 NIC 이름을 무조건 넣는 것이 아니라, 패킷 경로와 제어 방향을 먼저 설계해야
+합니다. 특히 수신 트래픽을 제어하려면 수신 전에 통과하는 라우팅·veth 등의 egress
+지점이 필요합니다. 이 구현은 임의의 호스트 ingress를 자동으로 전환하거나 네트워크를
+생성하지 않습니다. 데모의 `ppq-managed-input` / `out0`을 운영 환경에 그대로 복사하지 마세요.
+
+### 서비스 설정과 권한
+
+아래는 서비스 관리자의 환경변수에 넣을 값의 예시입니다. Model의 Package 배치 노드와
+`PULLPIRI_QOS_NODE`의 실제 노드 식별자가 일치해야 합니다.
+
+```ini
+# qos-network-manager service
+PULLPIRI_QOS_CONFIG=/etc/pullpiri/qos-network.json
+PULLPIRI_QOS_NODE=vehicle-node-01
+PULLPIRI_QOS_NAMESPACES=service-net
+PULLPIRI_QOS_LISTEN=127.0.0.1:50093
+
+# ActionController and observation reporter
+PULLPIRI_QOS_ENDPOINT=http://127.0.0.1:50093
+```
+
+컨테이너로 배포한다면 설정 파일은 읽기 전용으로 마운트하고, 제어할 `/run/netns`와
+필요한 도구(`ip`, `tc`), namespace 진입 및 커널 큐 관리 권한을 준비하세요.
+필요 권한은 런타임과 보안 정책에 따라 검증하며, 오류를 피하려고 무조건 privileged로
+실행하지 마세요. 다른 관리자가 사용하는 qdisc나 관리·안전 관련 NIC를 공유하지 말고,
+전용 제어 지점에서 충돌과 복구 절차를 검증해야 합니다. 설정은 시작할 때 읽으므로
+설정 변경은 워크로드를 정리하고 유지보수 절차로 적용하세요.
+
+Model을 지정된 namespace에서 실행할 때는 별도로 NodeAgent의
+`PULLPIRI_NAMESPACE_ALLOWLIST`와 Model metadata의 `io.pullpiri.network-namespace`를
+구성합니다. 워크로드 namespace와 shaping namespace는 패킷 경로에 따라 다를 수 있으며,
+QoSManager 설정만으로 워크로드의 네트워크 연결이 만들어지지는 않습니다.
+
+### 실제 수요·진행량과 가용 용량 연결
+
+데모의 CONFIG·모의 시계 대신 실제 서비스가 원본 송신 수요, 누적 수신 바이트와
+완료까지 남은 시간을 보고해야 합니다. Deadline에는 다운로드 목표와 실제 업무 기한에
+맞춘 `secondsLeft`가 필요합니다. Web이 없어도 동작하도록 노드 로컬 보고자를 구성하고,
+등록된 Model 전체를 포함한 `ReportObservations` 배치를 갱신하세요.
+
+선택적 `PULLPIRI_QOS_CAPACITY_FILE`을 사용하면 신뢰할 수 있는 별도 제공자가
+`capacityMbps`와 `observedUnixMs`를 갱신해야 합니다. 생략하면 JSON의 `budgetMbps`를
+사용할 뿐 무선 가용량을 자동 측정하지 않습니다. 값은 예산으로 제한되며 5초를 넘긴
+관측은 거부됩니다. 커널 계획에는 최소 양수 예산을 쓰므로 capacity 0을 완전 차단으로
+해석하면 안 됩니다. 단절 처리와 차량 신호의 유효성 검증은 배포 시스템의 책임입니다.
+
+### 배포 전 검증
+
+- Manager당 네트워크 범위 1개, 서로 다른 IPv4 TCP 목적지 포트 흐름 최대 15개를 지원합니다. UDP·자동 앱 분류·다중 인터페이스 관리를 가정하지 마세요.
+- 워크로드 준비 상태, 실제 패킷 경로, 포트 분류, 커널 readback과 수신 카운터를 함께 검증하세요. `verified`만으로 성능 성공을 판단하지 않습니다.
+- 등록 실패 시 워크로드 롤백, 종료 시 큐 정리, Manager 재시작 후 재등록 절차를 검증하세요. 등록 상태의 영속 복구는 제공하지 않습니다.
+- 관측 중단·링크 저하·프로세스 장애·네트워크 충돌에 대한 감시와 운영 복구 절차를 마련하세요. 오래된 관측에서 마지막 설정이 유지되는 것이 업무상 안전한지는 별도 판단이 필요합니다.
+- 이 구현은 인증된 원격 제어, 처리량·지연·안전 인증을 제공하지 않습니다. **Deadline은 기한내에 완료를 보장하지 않습니다.** 실제 서비스 요구사항에 맞춘 검증 없이 데모 구성을 운영에 그대로 적용하지 마세요.

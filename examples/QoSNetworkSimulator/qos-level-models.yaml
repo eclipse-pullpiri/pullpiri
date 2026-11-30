@@ -1,0 +1,40 @@
+# SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
+# SPDX-License-Identifier: Apache-2.0
+# Allocation preview examples, not submitted automatically to the deployment API.
+# All three Models compete for ONE supplied network budget.
+apiVersion: v1
+kind: Model
+metadata:
+  name: emergency-map
+spec:
+  qos:
+    level: Emergency
+    minBandwidthMbps: 20
+    targetBandwidthMbps: 20
+  containers:
+    - name: app
+      image: docker.io/library/alpine:3.21.3
+---
+apiVersion: v1
+kind: Model
+metadata:
+  name: realtime-stream
+spec:
+  qos:
+    level: Realtime
+    minBandwidthMbps: 15
+  containers:
+    - name: app
+      image: docker.io/library/alpine:3.21.3
+---
+apiVersion: v1
+kind: Model
+metadata:
+  name: infotainment
+spec:
+  qos:
+    level: BestEffort
+    minBandwidthMbps: 0
+  containers:
+    - name: app
+      image: docker.io/library/alpine:3.21.3

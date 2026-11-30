@@ -1,0 +1,75 @@
+/*
+* SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
+* SPDX-License-Identifier: Apache-2.0
+*/
+/* Overview is content-sized: the kernel must never be hidden in a nested scroller. */
+.engineering:has(#overviewTab[aria-selected="true"]){contain:none;align-self:start;overflow:visible;grid-template-rows:auto auto auto minmax(180px,1fr) auto}
+.engineering:has(#overviewTab[aria-selected="true"]) .trace-context,
+.engineering:has(#overviewTab[aria-selected="true"]) .trace-views{height:auto;min-height:0;overflow:visible}
+.engineering .architecture-wrap{height:auto;max-height:none;overflow:visible;padding:8px}
+.architecture-wrap .architecture-legend{font-size:11px;line-height:1.3;margin-bottom:4px}
+.architecture-wrap .deployment-playback{padding:4px 6px;margin-bottom:7px;min-height:0;font-size:10px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.architecture-wrap .architecture-lanes{gap:10px;grid-template-columns:minmax(200px,.8fr) minmax(0,1.8fr)}
+.architecture-wrap .architecture-lane{padding:7px}
+.architecture-wrap .architecture-lane h3{font-size:12px;margin:0 0 6px}
+.architecture-wrap .architecture-route-grid{gap:3px;align-items:stretch}
+.architecture-wrap .arch-node{min-height:26px;padding:4px 6px;font-size:12px;line-height:1.25}
+.architecture-wrap .arch-node>small{display:none}
+.architecture-wrap .static-route{font-size:11px;line-height:1.3;padding:2px 0}
+.architecture-wrap .kernel-route{margin-top:5px}
+.architecture-wrap .kernel-node{margin-top:2px;min-height:28px}
+.architecture-wrap .runtime-nodes{margin-top:6px;gap:3px}
+.architecture-wrap .runtime-node{min-height:22px;padding:3px 6px;font-size:10px}
+.engineering:has(#overviewTab[aria-selected="true"]) .console-grid{height:220px;min-height:180px}
+@media(max-width:1199px){
+ .architecture-wrap .architecture-lanes{grid-template-columns:minmax(0,1fr)}
+}
+/* Equal lanes, equal component boxes; remaining panel height belongs to the console. */
+.architecture-wrap .architecture-lanes{align-items:stretch}
+.architecture-wrap .architecture-lane{display:flex;flex-direction:column}
+.architecture-wrap .architecture-route-grid{align-items:stretch;grid-auto-flow:row}
+.architecture-wrap .arch-node{height:34px;min-height:34px;max-height:34px;padding:4px 6px}
+.architecture-wrap .arch-node b{font-size:11px;line-height:13px}
+.architecture-wrap .kernel-node{height:34px;min-height:34px;max-height:34px}
+.architecture-wrap .architecture-lane>.static-route{height:20px;min-height:20px;padding:2px 0;box-sizing:border-box}
+@media(min-width:1200px) and (min-height:700px){
+ .engineering:has(#overviewTab[aria-selected="true"]){align-self:stretch;grid-template-rows:auto auto auto minmax(160px,1fr) auto}
+ .engineering:has(#overviewTab[aria-selected="true"]) .console-grid{height:100%;min-height:160px}
+}
+.architecture-wrap .arch-node{align-items:center;justify-content:center;text-align:center}
+.architecture-wrap .architecture-lane h3{text-align:center}
+.architecture-wrap .runtime-node{text-align:center}
+.architecture-wrap .architecture-route-grid>.observed-edge,
+.architecture-wrap .architecture-route-grid>.static-route{align-self:center;text-align:center}
+@media(min-width:1200px) and (min-height:700px){
+ main{height:100%;min-height:max(870px,calc(100dvh - 65px))}
+ .engineering:has(#overviewTab[aria-selected="true"]){contain:size;min-height:640px;height:auto;overflow:hidden;grid-template-rows:auto auto auto minmax(120px,1fr) auto}
+ .engineering:has(#overviewTab[aria-selected="true"]) .console-grid{min-height:0;height:100%;overflow:hidden}
+ .engineering:has(#overviewTab[aria-selected="true"]) .trace-console,
+ .engineering:has(#overviewTab[aria-selected="true"]) .trace-payload{height:100%;min-height:0;overflow:auto}
+}
+@media(min-width:1200px){
+ .engineering .architecture-wrap .architecture-lanes{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* Keep the driving maps independent of trace content; never use percentage height here. */
+@media(min-width:1200px) and (min-height:700px){
+ main{height:max(790px,calc(100dvh - 65px));min-height:0}
+ .engineering:has(#overviewTab[aria-selected="true"]){contain:size;min-height:560px;grid-template-rows:auto auto auto minmax(90px,1fr) auto}
+ .engineering .architecture-wrap{padding:5px 7px}
+ .engineering .architecture-lane{padding:5px 6px}
+ .engineering .architecture-lane h3{margin:0 0 3px;font-size:11px;line-height:14px}
+ .engineering .architecture-lane>.static-route{height:16px;min-height:16px;padding:0;line-height:16px}
+ .engineering .architecture-route-grid{gap:2px 4px}
+ .engineering .architecture-wrap .arch-node{height:26px;min-height:26px;max-height:26px;padding:2px 4px}
+ .engineering .architecture-wrap .arch-node b{font-size:11px;line-height:12px}
+ .engineering .architecture-wrap .static-route{font-size:10px;line-height:13px;padding:1px 0}
+ .engineering .architecture-wrap .kernel-node{height:28px;min-height:28px;max-height:28px}
+ .engineering .architecture-wrap .kernel-route{margin-top:3px}
+ .engineering .architecture-wrap .deployment-playback{padding:3px 5px;margin-bottom:5px;font-size:10px}
+ .engineering .architecture-wrap .architecture-legend{font-size:10px;margin-bottom:3px}
+ .engineering .architecture-wrap .runtime-nodes{margin-top:4px;gap:2px}
+ .engineering .architecture-wrap .runtime-node{padding:2px 5px;min-height:20px}
+ .engineering .console-tools{padding:5px 8px;gap:5px 8px}
+}
+.engineering:has(#overviewTab[aria-selected="true"]) .trace-views{grid-template-rows:auto auto}
+.engineering:has(#overviewTab[aria-selected="true"]) #traceOverview{min-height:max-content}

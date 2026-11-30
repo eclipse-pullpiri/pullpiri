@@ -37,7 +37,16 @@ impl Pod {
 
 impl From<Model> for Pod {
     fn from(model: Model) -> Self {
-        Pod::new(&model.get_name(), model.get_podspec())
+        let value = serde_json::to_value(&model).expect("Model metadata is serializable"); // Preserve namespace and ownership metadata during Model conversion.
+        let mut pod = Pod::new(&model.get_name(), model.get_podspec());
+        pod.metadata = serde_json::from_value(value["metadata"].clone())
+            .expect("Model and Pod share the same metadata schema");
+        // Carry the QoS marker in metadata, not PodSpec.
+        if let Some(qos) = model.get_qos() {
+            pod.metadata.annotations.get_or_insert_with(HashMap::new).insert(
+                "io.pullpiri.qos".into(), serde_json::to_string(qos).expect("QoS is serializable"));
+        }
+        pod
     }
 }
 

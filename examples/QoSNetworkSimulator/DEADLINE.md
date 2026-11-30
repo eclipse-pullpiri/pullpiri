@@ -65,4 +65,4 @@ use requires a platform adapter for validated Navigation/GNSS/ECU signals, inclu
 stops, rerouting and stale inputs. Deploy updates only when the experiment is idle.
 
 See [Screens and CONFIG](CONFIGURATION.md), [Demand Allocation](QOS_DEMAND.md) and
-the [product reference](../../doc/guides/network-qos-reference.md).
+the [product guide](../../doc/guides/network-qos.md).

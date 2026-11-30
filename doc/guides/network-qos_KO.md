@@ -133,7 +133,6 @@ Deadline은 완료 기한을 목표로 대역폭을 조정하지만 **기한내�
 
 ## 더 알아보기
 
-- [연동 및 운영 Reference](network-qos-reference_KO.md): 관측 보고 형식, 환경변수, 지원 범위와 오류 처리입니다.
 - [Simulator 사용법](../../examples/QoSNetworkSimulator/README_KR.md): 설치부터 실행과 화면 확인까지 안내합니다.
 
 ## Deployment Considerations

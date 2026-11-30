@@ -61,4 +61,4 @@ observation batches with progress and time. RPC is loopback-only; authenticated
 remote transport and per-Model reporting ACLs are not provided.
 
 See [Deadline Simulation](DEADLINE.md) and the
-[integration reference](../../doc/guides/network-qos-reference.md).
+[product deployment guide](../../doc/guides/network-qos.md#deployment-considerations).

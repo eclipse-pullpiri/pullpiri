@@ -132,7 +132,6 @@ compliance and safety certification are not guaranteed.
 
 ## Further Reading
 
-- [Integration and Operations Reference](network-qos-reference.md): observation contracts, environment variables, supported scope and error handling.
 - [Simulator walkthrough](../../examples/QoSNetworkSimulator/README.md): installation, running the example and reading its dashboard.
 
 ## Deployment Considerations

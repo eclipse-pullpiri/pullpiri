@@ -2,6 +2,8 @@
 SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
 SPDX-License-Identifier: Apache-2.0
 -->
+
+> **Deadline · 기한 목표형:** 완료 기한을 목표로 대역폭을 조정합니다. **기한내에 완료를 보장하지 않습니다.**
 # 설치, Web 접속 및 초기 설정
 
 ## 1. 적용 범위와 준비사항
@@ -92,7 +94,7 @@ QoS 등록, NodeAgent namespace 지원, artifact API는 기존 플랫폼 절차�
 
 필요한 권한만 부여하고, 컨테이너 생성 시 빌드한 이미지를 사용하세요.
 
-QoSManager 설정 파일은 Policy가 아닙니다. 아래 예제 파일을 호스트에 설치하고, QoSManager 컨테이너에 읽기 전용 마운트한 뒤 `PULLPIRI_QOS_CONFIG=/etc/pullpiri/qos-network.json`을 설정하세요. 기존 컨테이너 실행 명령에 이 환경변수와 마운트를 추가해야 합니다. Model의 앱별 QoS 값은 변경하지 않습니다.
+QoSManager 설정 파일은 Policy가 아닙니다. 아래 예제 파일을 호스트에 설치하고, QoSManager 컨테이너에 읽기 전용 마운트한 뒤 `PULLPIRI_QOS_CONFIG=/etc/pullpiri/qos-network.json`을 설정하세요. 기존 컨테이너 실행 명령에 이 환경변수와 마운트를 추가해야 합니다. Model의 Model별 QoS 값은 변경하지 않습니다.
 
 ```bash
 sudo install -m 644 "$SIM/config/qos-network.json" /etc/pullpiri/qos-network.json
@@ -159,13 +161,13 @@ PULLPIRI_RECEIVER_DIR=/run/pullpiri-qos/network node server.js
 ## 6. Web 초기 설정과 실행
 
 1. `http://10.231.178.206:11832/`에 접속합니다. 이전 Finished 상태는 Reset하고 Idle을 기다립니다.
-2. CONFIG에서 네 앱의 Deploy가 선택되었는지 확인합니다. 기본 앱은
+2. CONFIG에서 4가지 Model 유형의 Deploy가 선택되었는지 확인합니다. 기본 Model은
    `EmergncyLocation`(Emergency, 7 Mbps), `VideoPhone`(Realtime, 15 Mbps),
    `VideoStream`(BestEffort, 30 Mbps), `ADMapDownload`(Deadline, 80 Mbps)입니다.
-   네 앱 모두 선택하면 송수신 Model 16개와 외부 무선 Simulator Pod 1개를 실행합니다.
+   4가지 Model 유형 모두 선택하면 송수신 Model 16개와 외부 무선 Simulator Pod 1개를 실행합니다.
    Required RX는 Source 목표 송신량이지 실측 속도나 자동 Min 예약이 아닙니다.
 3. 최초 확인은 Use YAML Min을 해제합니다. 체크하면 명시적 최소 예약을 추가합니다.
-4. 선택된 Deadline 앱에는 양수 Download MB가 필요합니다. 복구 전에 다운로드가
+4. 선택된 Deadline Model에는 양수 Download MB가 필요합니다. 복구 전에 다운로드가
    끝나지 않도록 복구 실험은 1,000MB로 설정합니다.
 5. 고정 용량 실험은 5G Min=Max=100, 4G Min=Max=8, 주기 3초,
    속도 120km/h, 거리 10km, 재생 1x로 설정하고 Save settings → Start합니다.
@@ -187,7 +189,7 @@ CONFIG는 페이지 메모리에 있으므로 새로고침하면 기본값으로
 유지 트래픽과 미분류 1kbit/s 몫을 예산에 포함하므로 양수 할당도 조금 줄 수 있습니다.
 HTB식 미사용 대역폭 차용은 없습니다. 승인된 인터페이스 한 범위에서 최대 15개
 분류 흐름을 지원하며 마지막 PRIO band는 미분류 트래픽용입니다.
-PRIO band 순서는 등록 순서입니다. 별도 등급 스케줄러가 아니며 앱 중요도는
+PRIO band 순서는 등록 순서입니다. 별도 등급 스케줄러가 아니며 Model 중요도는
 제품 배분 계산으로 반영됩니다.
 
 헤더, 패킷화, 버퍼, 손실, 재전송 때문에 payload 실측은 설정값과 다를 수 있습니다.

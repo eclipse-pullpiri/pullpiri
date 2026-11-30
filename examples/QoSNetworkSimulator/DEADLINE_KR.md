@@ -2,12 +2,14 @@
 SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
 SPDX-License-Identifier: Apache-2.0
 -->
+
+> **Deadline · 기한 목표형:** 완료 기한을 목표로 대역폭을 조정합니다. **기한내에 완료를 보장하지 않습니다.**
 # Deadline 시뮬레이션
 
-## 네 앱 중 지도 다운로드는 무엇이 다른가요?
+## 4가지 Model 유형 중 지도 다운로드는 무엇이 다른가요?
 
-기본 실험에는 긴급 위치 정보, 영상 통화, 영상 스트리밍과 지도 다운로드의 네 앱이
-있습니다. 앞의 세 앱은 기본적으로 연속 전송하지만 `ADMapDownload`는 500 MB를
+기본 실험에는 긴급 위치 정보, 영상 통화, 영상 스트리밍과 지도 다운로드의 4가지 Model 유형이
+있습니다. 앞의 세 Model은 기본적으로 연속 전송하지만 `ADMapDownload`는 500 MB를
 주행 종료 전까지 받는 것이 목표입니다. 지도 파일의 실제 내용이나 무결성을
 검사하는 것이 아니라, 그 크기의 TCP 데이터를 받은 바이트 수로 진행률을 계산합니다.
 
@@ -21,7 +23,7 @@ Realtime을 먼저 처리하고 남는 용량 안에서만 배분합니다. 자�
 
 - CONFIG → Model `spec.qos` → ActionController 승인·등록 → QoS Manager
 - 실제 수신량 + 모의 잔여 시간 → `ReportObservations` → 제품 필요 Mbps·배분 계산
-- 송신 → 무선 제한·손실 → 앱별 QoS 제한 → 수신
+- 송신 → 무선 제한·손실 → Model별 QoS 제한 → 수신
 
 ## 인터페이스 명세
 
@@ -30,7 +32,7 @@ Realtime을 먼저 처리하고 남는 용량 안에서만 배분합니다. 자�
 - 구간 길이: 전체 경로의 1/4; 모두 4G·모두 5G 포함 16개 조합 지원
 - 주행 기본값: 120 km/h, Border 10 km, 1× 기준 300초
 - 4G: 8–25 Mbps; 5G: 50–100 Mbps; 종류별 갱신 주기: 3초
-- 앱 관측값: `modelId`, `offeredMbps`, `receivedBytes`, `secondsLeft`
+- Model 관측값: `modelId`, `offeredMbps`, `receivedBytes`, `secondsLeft`
 - 보고 경로: `qos-network-client --report-observations` → gRPC `127.0.0.1:50093`
 - 필요 속도: 잔여 바이트 × 8 ÷ max(남은 초, 0.5) ÷ 1000000
 - 보정 수요: 필요 속도 ÷ 실측 전달 효율; 바이트 차이 기반 1초 이상 표본·시정수 3초 EWMA; 효율 0.5–1.0, 최대 2배 보정
@@ -38,7 +40,7 @@ Realtime을 먼저 처리하고 남는 용량 안에서만 배분합니다. 자�
 
 ## 제약 사항
 
-- Deadline 필수 수요: Emergency·Realtime 이후, BestEffort 이전; 추가 가속: 다른 앱 수요 충족 후 잔여분
+- Deadline 필수 수요: Emergency·Realtime 이후, BestEffort 이전; 추가 가속: 다른 Model 수요 충족 후 잔여분
 - 모의 주행 시간·거리; 실차 Navigation·GNSS·ECU 연동 부재; 탑재 플랫폼별 어댑터 구현 필요
 - 미래 커버리지의 제품 전달 없음; 기한 내 완료·실제 RX 보장 없음
 - 서버 적용: 워커 이미지 재빌드·배포, DemoControl 재시작, 브라우저 새로고침 필요

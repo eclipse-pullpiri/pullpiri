@@ -2,16 +2,18 @@
 SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
 SPDX-License-Identifier: Apache-2.0
 -->
+
+> **Deadline · completion target:** bandwidth is adjusted toward a completion deadline. **Completion by the deadline is not guaranteed.**
 # QoSNetworkSimulator
 
-This example shows how Pullpiri shares limited network bandwidth between applications
+This example shows how Pullpiri shares limited network bandwidth between Models
 with different priorities and download deadlines. Its graphs use real TCP sender and
 receiver counters, not synthetic throughput. Vehicle movement and 4G/5G conditions
 are emulated; the example does not connect to a physical modem or vehicle.
 
-## Four applications, not four deployed workers
+## Four Model types, not four deployed workers
 
-CONFIG contains four applications, all enabled by default. Names and priorities are
+CONFIG contains four Model types, all enabled by default. Names and priorities are
 editable; the table uses the exact default display names from the implementation.
 
 | Default name | Traffic represented | Default QoS level | Required RX | Download |
@@ -21,15 +23,15 @@ editable; the table uses the exact default display names from the implementation
 | `VideoStream` | Video streaming | BestEffort | 30 Mbps | 0 MB: continuous |
 | `ADMapDownload` | Map download before arrival | Deadline | 80 Mbps | 500 MB |
 
-Each application needs a sender and receiver in each of two comparison branches.
-With all four enabled, `4 applications × 2 branches × 2 endpoints = 16 Models`
+Each Model type needs a sender and receiver in each of two comparison branches.
+With all four enabled, `4 Model types × 2 branches × 2 endpoints = 16 Models`
 are deployed through the artifact API. One additional external wireless Simulator
 Pod makes **17 experiment workers**. The example creates that Pod directly; it is
 not a Model submitted to Pullpiri. Disabling Deploy reduces the endpoint count.
 
 ## What is compared?
 
-- **Original** runs the same TCP workers without application `spec.qos` registration.
+- **Original** runs the same TCP workers without Model `spec.qos` registration.
 - **Managed / Pullpiri** registers receiver Model requirements with the product allocator.
 - Both branches use the same radio capacity settings, but independent queues and
   losses. A single run is not proof of improvement or a completion-time guarantee.
@@ -43,7 +45,7 @@ receiver throughput lower.
 ## Suggested reading order
 
 1. [Installation and initial configuration](INSTALL_RUN.md): prerequisites, builds and first start.
-2. [Screens and CONFIG](CONFIGURATION.md): application settings, branches and graph interpretation.
+2. [Screens and CONFIG](CONFIGURATION.md): Model settings, branches and graph interpretation.
 3. [Product Network QoS](../../doc/guides/network-qos.md): interfaces, allocation examples and limits.
 4. [한국어 안내](README_KR.md): Korean walkthroughs, including Deadline and submitted YAML.
 

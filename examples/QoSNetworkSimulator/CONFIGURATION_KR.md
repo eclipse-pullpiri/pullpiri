@@ -2,14 +2,16 @@
 SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
 SPDX-License-Identifier: Apache-2.0
 -->
+
+> **Deadline · 기한 목표형:** 완료 기한을 목표로 대역폭을 조정합니다. **기한내에 완료를 보장하지 않습니다.**
 # 화면과 CONFIG 사용법
 
 ## 1. 실험의 전체 구조
 
-이 실험은 네 가지 애플리케이션을 Original과 Managed 두 비교군에서 동시에
-실행합니다. 각 앱에는 데이터를 보내는 Source와 받는 Receiver가 있습니다.
-Original에는 앱별 QoS를 등록하지 않고, Managed의 수신 Model에만 QoS를 등록합니다.
-기본 이름·등급·송신량은 [개요](README_KR.md)의 네 앱 표를 참고하세요.
+이 실험은 4가지 Model 유형을 Original과 Managed 두 비교군에서 동시에
+실행합니다. 각 Model에는 데이터를 보내는 Source와 받는 Receiver가 있습니다.
+Original에는 Model별 QoS를 등록하지 않고, Managed의 수신 Model에만 QoS를 등록합니다.
+기본 이름·등급·송신량은 [개요](README_KR.md)의 4가지 Model 유형 표를 참고하세요.
 
 ```mermaid
 flowchart LR
@@ -22,30 +24,30 @@ flowchart LR
     Counters --> UI[Web 그래프 / 다운로드 진행률]
 ```
 
-위 Model 수는 네 앱을 모두 선택했을 때의 수입니다. 선택한 앱이 $N$개라면
+위 Model 수는 4가지 Model 유형을 모두 선택했을 때의 수입니다. 선택한 Model 유형이 $N$가지라면
 송수신 Model은 $4N$개이고, 외부 Simulator를 포함한 워커는 $4N+1$개입니다.
 Simulator 정보가 YAML 형태로 보이더라도 Pullpiri API에 제출된 Model은 아닙니다.
 
-데이터는 `Source → 무선 용량·손실 제한 → 앱별 QoS 제한 → Receiver` 순서로
-이동합니다. 무선 환경과 워커 생성은 예제의 책임이고, Managed 앱들의 배분 판단은
+데이터는 `Source → 무선 용량·손실 제한 → Model별 QoS 제한 → Receiver` 순서로
+이동합니다. 무선 환경과 워커 생성은 예제의 책임이고, Managed Model들의 배분 판단은
 Rust로 구현된 제품 QoS Manager의 책임입니다. Web이 별도 배분 알고리즘으로
 할당값을 만들어내지 않습니다.
 
-## 2. CONFIG의 애플리케이션 설정
+## 2. CONFIG의 Model 설정
 
-실험이 Idle일 때 CONFIG를 열고 네 앱을 설정한 뒤 **Save settings**를 누릅니다.
+실험이 Idle일 때 CONFIG를 열고 4가지 Model 유형을 설정한 뒤 **Save settings**를 누릅니다.
 이 작업은 다음 실행에 사용할 설정을 저장하는 것이며, 실행 중인 Model을 즉시
 변경하는 기능은 아닙니다. 변경된 조건을 적용하려면 실험을 종료하고 다시 시작하세요.
 
 | 화면 항목 | 의미와 사용 방법 |
 |---|---|
-| Deploy | 해당 앱의 Original/Managed 송수신 워커를 함께 배포합니다. 최소 한 앱을 선택해야 합니다. |
-| Application name | 화면 및 리소스 이름에 사용할 이름입니다. 비어 있으면 안 되고 네 앱 사이에서 고유해야 합니다. |
+| Deploy | 해당 Model의 Original/Managed 송수신 워커를 함께 배포합니다. 최소 한 Model을 선택해야 합니다. |
+| Model name | 화면 및 리소스 이름에 사용할 이름입니다. 비어 있으면 안 되고 4가지 Model 유형 사이에서 고유해야 합니다. |
 | Required RX (Mbps) | Source의 목표 송신 상한입니다. Receiver에서 보장되는 속도가 아닙니다. Managed 수신 Model의 `targetBandwidthMbps`에도 전달됩니다. |
 | QoS Level | 부족한 대역폭을 나누는 순서입니다. Emergency → Realtime → Deadline → BestEffort → None 순입니다. |
 | Use YAML Min | 선택했을 때만 Minimum RX를 `minBandwidthMbps`로 전달합니다. Required RX를 자동으로 최소 예약하지 않습니다. |
-| Minimum RX (Mbps) | 같은 등급의 앱 사이에서 먼저 반영할 최소 요청량입니다. 상위 등급을 제치거나 물리 대역폭을 보장하지는 않습니다. |
-| Download (MB) | 전송할 총 크기입니다. 0은 연속 전송이며, Deadline 앱에는 1 MB 이상의 값이 필요합니다. 1 MB는 1,000,000 bytes입니다. |
+| Minimum RX (Mbps) | 같은 등급의 Model 사이에서 먼저 반영할 최소 요청량입니다. 상위 등급을 제치거나 물리 대역폭을 보장하지는 않습니다. |
+| Download (MB) | 전송할 총 크기입니다. 0은 연속 전송이며, Deadline Model에는 1 MB 이상의 값이 필요합니다. 1 MB는 1,000,000 bytes입니다. |
 
 기본 MAP 크기는 500 MB이고 송신 상한은 80 Mbps입니다. 이는 80 Mbps를 항상
 예약한다는 뜻이 아닙니다. 예를 들어 500 MB가 남고 시간이 250초라면 손실을
@@ -72,7 +74,7 @@ Playback을 높이면 사용할 실제 시간이 짧아질 뿐 TCP 전송 속도
 
 1. **배포 상태**에서 선택한 워커가 준비되었는지 확인합니다. API의 `accepted`는
    요청 접수이며 Pod Ready나 트래픽 흐름의 증거는 아닙니다.
-2. **무선 용량**과 현재 4G/5G 구간을 확인합니다. 용량이 줄어드는 시점과 앱별
+2. **무선 용량**과 현재 4G/5G 구간을 확인합니다. 용량이 줄어드는 시점과 Model별
    할당 변화를 함께 비교하면 우선순위 동작을 이해하기 쉽습니다.
 3. **Allocation**은 제품 배분 목표이고 **RX / TPUT**은 실제 수신량 기반 속도입니다.
    헤더, 손실, 재전송, 버퍼 때문에 두 값은 일치하지 않을 수 있습니다.
@@ -89,7 +91,7 @@ Idle을 확인하고 CONFIG에서 다음 조건을 저장하세요. 페이지를
 
 ## 5. 처음 실행할 때 권장하는 확인 방법
 
-먼저 네 앱을 모두 선택하고 기본 QoS Level을 유지합니다. Use YAML Min은 해제하여
+먼저 4가지 Model 유형을 모두 선택하고 기본 QoS Level을 유지합니다. Use YAML Min은 해제하여
 최소 예약 없이 등급 순서에 따른 배분을 관찰하세요. 무선은 4G Min=Max=8,
 5G Min=Max=100으로 두면 용량 전환과 할당 변화를 비교하기 쉽습니다.
 

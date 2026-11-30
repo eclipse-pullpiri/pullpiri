@@ -2,6 +2,8 @@
 SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
 SPDX-License-Identifier: Apache-2.0
 -->
+
+> **Deadline · completion target:** bandwidth is adjusted toward a completion deadline. **Completion by the deadline is not guaranteed.**
 # Installation and initial configuration
 
 ## 1. Scope and prerequisites
@@ -93,7 +95,7 @@ security configuration, loopback RPC connectivity, environment and mounts:
 
 Grant only required privileges and use the built image when creating the container.
 
-The QoSManager configuration is not a Policy resource. Install this example on the host, mount it read-only in the manager container, and set `PULLPIRI_QOS_CONFIG=/etc/pullpiri/qos-network.json`. Add the environment variable and mount to the existing container definition. Application QoS values remain in Model YAML.
+The QoSManager configuration is not a Policy resource. Install this example on the host, mount it read-only in the manager container, and set `PULLPIRI_QOS_CONFIG=/etc/pullpiri/qos-network.json`. Add the environment variable and mount to the existing container definition. Model QoS values remain in Model YAML.
 
 ```bash
 sudo install -m 644 "$SIM/config/qos-network.json" /etc/pullpiri/qos-network.json
@@ -160,13 +162,13 @@ PULLPIRI_RECEIVER_DIR=/run/pullpiri-qos/network node server.js
 ## 6. Initial browser settings
 
 1. Open `http://10.231.178.206:11832/`. Reset a finished run and wait for Idle.
-2. Open CONFIG and confirm the four applications are selected: `EmergncyLocation`
+2. Open CONFIG and confirm the four Model types are selected: `EmergncyLocation`
    (Emergency, 7 Mbps), `VideoPhone` (Realtime, 15 Mbps), `VideoStream`
    (BestEffort, 30 Mbps) and `ADMapDownload` (Deadline, 80 Mbps). Selecting all four
    launches 16 endpoint Models and one externally managed wireless Simulator Pod.
    Required RX is source offered load, not measured goodput or an automatic minimum.
 3. Leave Use YAML Min unchecked for the initial test; checking adds an explicit reservation.
-4. A selected Deadline app requires a positive Download MB. Use 1,000 MB to observe
+4. A selected Deadline Model requires a positive Download MB. Use 1,000 MB to observe
    recovery before the map download finishes.
 5. For a deterministic test set 5G Min=Max=100, 4G Min=Max=8, radio intervals=3s,
    speed=120km/h, distance=10km and playback=1x. Save settings, then Start.
@@ -191,7 +193,7 @@ Zero allocation maps to 8kbit/s (1,000 bytes/s), not strict zero. Floors and the
 Unused-bandwidth borrowing is not provided. One approved interface scope supports up to
 15 classified flows; PRIO's last band is reserved for unclassified traffic.
 PRIO band order follows registration order, not a separate QoS-level scheduler;
-application priority is expressed by the product's allocation calculation.
+Model priority is expressed by the product's allocation calculation.
 
 Headers, packetization, buffers, loss and retransmissions affect payload goodput.
 A 1KB/s floor is neither a TCP window nor a guarantee of one ACK per second.

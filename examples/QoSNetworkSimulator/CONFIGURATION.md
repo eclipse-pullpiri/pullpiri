@@ -2,16 +2,18 @@
 SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
 SPDX-License-Identifier: Apache-2.0
 -->
+
+> **Deadline · completion target:** bandwidth is adjusted toward a completion deadline. **Completion by the deadline is not guaranteed.**
 # Simulator configuration
 
 [한국어 화면 안내](CONFIGURATION_KR.md)
 
-This example runs four applications: emergency location updates, a video call,
+This example runs four Model types: emergency location updates, a video call,
 video streaming and a map download. Each has a sender and receiver in both an
 Original branch and a Managed branch. The Managed receivers declare QoS requirements;
-Original workers do not. With all applications selected, this means **16 endpoint
+Original workers do not. With all Models selected, this means **16 endpoint
 Models submitted through the artifact API and one externally created radio Pod**,
-not four total deployed Models. Disabling an application removes all four of its endpoints.
+not four total deployed Models. Disabling an Model removes all four of its endpoints.
 
 The radio emulator controls the network conditions, while the product Rust allocator
 decides how to share capacity. The Web displays their counters and results; it does
@@ -21,9 +23,9 @@ are in the [installation guide](INSTALL_RUN.md).
 ## System architecture / data flow
 
 - Browser → `server.js` → DemoControl HTTP `127.0.0.1:50092` → native Scenario/Package/Model pipeline
-- Each enabled application: Original / Managed sender-receiver pairs; four applications: 16 endpoint Models + one external radio Pod
+- Each enabled Model type: Original / Managed sender-receiver pairs; four Model types: 16 endpoint Models + one external radio Pod
 - TCP counters + demo clock → `ReportObservations` gRPC `127.0.0.1:50093` → product allocation → UI telemetry
-- Network path: sender → wireless TBF/netem → application QoS → receiver
+- Network path: sender → wireless TBF/netem → Model QoS → receiver
 
 ## Interface specification
 
@@ -32,26 +34,26 @@ are in the [installation guide](INSTALL_RUN.md).
 ### Screens / defaults
 
 - Dashboard: Original/Managed RX, allocation targets, download progress, submitted YAML and diagnostic activity
-- CONFIG: application deployment / priority / offered load / optional Min / download size; radio ranges; driving inputs
+- CONFIG: Model deployment / priority / offered load / optional Min / download size; radio ranges; driving inputs
 - Default map: **500 decimal MB**; sender ceiling: 80 Mbps; other offered loads: 7/15/30 Mbps
 - Default route: **4G → 5G → 4G → 5G**; speed: 120 km/h; border: 10 km; playback: 1×; duration: 300 s
 - Wireless Coverage: four arrow-connected selectors below Driving scenario; equal route quarters; identical branch capacity settings
 - 4G: 8–25 Mbps; 5G: 50–100 Mbps; updates: 3 active seconds; fixed capacity: equal Min/Max
 - Screenshots: [dashboard](docs/images/overview.png), [configuration](docs/images/configuration.png); captured layouts, not current-default evidence
 
-### Set up the four applications
+### Set up the four Model types
 
 Open CONFIG while the experiment is Idle. The default names are `EmergncyLocation`,
 `VideoPhone`, `VideoStream` and `ADMapDownload`. Their levels are Emergency, Realtime,
 BestEffort and Deadline respectively. Their default source ceilings are 7, 15, 30 and
 80 Mbps. The first three send continuously; the map download has a 500-decimal-MB target.
 
-**Deploy** selects the application's endpoints in both branches. **Required RX**
+**Deploy** selects the Model's endpoints in both branches. **Required RX**
 sets offered source load and the Managed Model's `targetBandwidthMbps`; it is not
 a guaranteed receiver rate. **Use YAML Min** adds an explicit `minBandwidthMbps`
 reservation within the selected priority level. Leaving it unchecked does not
 reserve Required RX automatically. **Download (MB)** is a byte target: zero means
-continuous traffic, but an enabled Deadline application must have a positive target.
+continuous traffic, but an enabled Deadline Model must have a positive target.
 
 Save settings configures the next run. It does not update running Models. Stop and
 reset the experiment before trying another configuration. Page reload can restore

@@ -2,16 +2,18 @@
 SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
 SPDX-License-Identifier: Apache-2.0
 -->
+
+> **Deadline · 기한 목표형:** 완료 기한을 목표로 대역폭을 조정합니다. **기한내에 완료를 보장하지 않습니다.**
 # QoSNetworkSimulator
 
-이 예제는 무선 대역폭이 부족해질 때 Pullpiri가 애플리케이션의 중요도와 다운로드
+이 예제는 무선 대역폭이 부족해질 때 Pullpiri가 Model의 중요도와 다운로드
 기한에 따라 대역폭을 어떻게 나누는지 보여 줍니다. 그래프용 가상 수치가 아니라
 Linux 네트워크를 통과하는 실제 TCP 송수신량을 관측합니다. 다만 차량 이동과
 4G/5G 환경은 실험용 에뮬레이션이며, 실제 모뎀이나 차량에 연결되는 예제는 아닙니다.
 
-## 기본 애플리케이션은 4개입니다
+## 기본 Model 유형은 4가지입니다
 
-CONFIG에는 다음 네 가지 애플리케이션이 있으며 기본적으로 모두 Deploy가 선택됩니다.
+CONFIG에는 다음 4가지 Model 유형이 있으며 기본적으로 모두 Deploy가 선택됩니다.
 이름과 QoS Level은 사용자가 바꿀 수 있습니다. 아래 이름은 코드의 기본 표시값입니다.
 
 | 기본 이름 | 용도 | 기본 QoS Level | Required RX | Download |
@@ -21,16 +23,16 @@ CONFIG에는 다음 네 가지 애플리케이션이 있으며 기본적으로 �
 | `VideoStream` | 영상 스트리밍 트래픽 | BestEffort | 30 Mbps | 0 MB: 연속 전송 |
 | `ADMapDownload` | 도착 전 지도 다운로드 | Deadline | 80 Mbps | 500 MB |
 
-여기서 **애플리케이션 4개**와 **배포되는 Model 수**는 다릅니다. 애플리케이션 하나당
-Original과 Managed 비교군에 송신·수신 워커가 각각 필요합니다. 네 개를 모두 켜면
-`4개 앱 × 2개 비교군 × 송신/수신 2개 = 16개 Model`이 artifact API로 배포됩니다.
+여기서 **Model 유형 4가지**와 **배포되는 Model 수**는 다릅니다. Model 유형 하나당
+Original과 Managed 비교군에 송신·수신 워커가 각각 필요합니다. 4가지 유형을 모두 켜면
+`4가지 Model 유형 × 2개 비교군 × 송신/수신 2개 = 16개 Model`이 artifact API로 배포됩니다.
 별도로 무선 환경을 만드는 외부 Simulator Pod 1개가 있으므로 실험 워커는 총 17개입니다.
 Simulator는 Pullpiri Model로 배포하지 않고 예제 관리자가 직접 생성합니다.
-Deploy를 일부 해제하면 선택한 앱 수에 따라 Model 수도 줄어듭니다.
+Deploy를 일부 해제하면 선택한 Model 유형 수에 따라 Model 수도 줄어듭니다.
 
 ## 무엇을 비교하나요?
 
-- **Original**: 앱별 `spec.qos` 없이 동일한 TCP 워커를 실행하는 비교군입니다.
+- **Original**: Model별 `spec.qos` 없이 동일한 TCP 워커를 실행하는 비교군입니다.
 - **Managed / Pullpiri**: 수신 Model의 `spec.qos`를 등록하여 제품 배분기가 대역폭을 나눕니다.
 - 두 비교군은 같은 무선 용량 설정을 사용하지만 큐와 손실은 독립적입니다.
   따라서 한 번의 실행 결과만으로 성능 개선이나 기한 내 완료를 보장할 수는 없습니다.
@@ -43,7 +45,7 @@ Deploy를 일부 해제하면 선택한 앱 수에 따라 Model 수도 줄어듭
 ## 문서 읽는 순서
 
 1. [설치 및 초기 설정](INSTALL_RUN_KR.md): 준비물, 빌드, 서비스 설정과 첫 실행 순서입니다.
-2. [화면과 CONFIG 사용법](CONFIGURATION_KR.md): 네 앱의 설정, 비교군, 그래프를 읽는 방법입니다.
+2. [화면과 CONFIG 사용법](CONFIGURATION_KR.md): 4가지 Model 유형의 설정, 비교군, 그래프를 읽는 방법입니다.
 3. [Deadline 동작](DEADLINE_KR.md): 지도 다운로드의 기한과 무선 구간을 설명합니다.
 4. [요구량 기반 배분](QOS_DEMAND_KR.md): Required RX, Min, 할당 목표의 차이를 설명합니다.
 5. [전송 YAML 조회](YAML_VIEW_KR.md): 실제 API 요청과 외부 Simulator 정보를 구분합니다.
@@ -55,5 +57,5 @@ Deploy를 일부 해제하면 선택한 앱 수에 따라 Model 수도 줄어듭
 
 표준 커널의 PRIO 분류와 흐름별 TBF 속도 제한을 사용하며 커널 패치는 필요하지 않습니다.
 0 할당에도 TCP 유지용 1,000 bytes/s(8 kbit/s) 하한을 두므로 완전한 차단은 아닙니다.
-ACK 주입이나 수신 앱의 읽기 중단으로 그래프를 만들지 않습니다.
+ACK 주입이나 수신 Model의 읽기 중단으로 그래프를 만들지 않습니다.
 인증 없는 HTTP 관리 화면이므로 접근 통제된 실험망에서만 사용하세요.

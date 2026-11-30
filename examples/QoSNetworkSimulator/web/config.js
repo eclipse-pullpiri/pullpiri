@@ -25,7 +25,7 @@ function configField(parent,label,value,key,min,max,step=1){
  if(input.type==='number'){input.min=min;input.max=max;input.step=step;}else input.maxLength=32;
  configInputs[key]=input;row.append(input);parent.append(row);
 }
-const appSection=configSection('1 · Applications & QoS','Deploy selects both Receive and Send in Original / Managed. Priority: Emergency → Realtime → Deadline → BestEffort → None. Deadline uses remaining bytes and arrival time.','config-applications');
+const appSection=configSection('1 · Model types & QoS','Four Model types; Deploy selects Receive and Send in Original / Managed (16 Models when all selected). Priority: Emergency → Realtime → Deadline → BestEffort → None. Deadline · 기한 목표형: 기한내에 완료를 보장하지 않습니다. Completion by the deadline is not guaranteed.','config-applications');
 const appCards=document.createElement('div');appCards.className='config-app-cards';appSection.append(appCards);
 for(const a of window.demoConfig.applications){
  const card=document.createElement('section');card.className='config-app-card '+a.stream;card.dataset.stream=a.stream;
@@ -33,10 +33,10 @@ for(const a of window.demoConfig.applications){
  const deployLabel=document.createElement('label');deployLabel.textContent='Deploy';
  const deploy=document.createElement('input');deploy.type='checkbox';deploy.id='config-'+a.stream+'enabled';deploy.checked=a.enabled!==false;
  configInputs[a.stream+'enabled']=deploy;deployLabel.append(deploy);card.append(deployLabel);
- configField(card,'Application name',a.name,a.stream+'name');configField(card,'Required RX (Mbps)',a.requiredMbps,a.stream+'required',1,100);
+ configField(card,'Model name',a.name,a.stream+'name');configField(card,'Required RX (Mbps)',a.requiredMbps,a.stream+'required',1,100);
  const label=document.createElement('label'),text=document.createElement('span');text.textContent='QoS Level';label.append(text);
  const select=document.createElement('select');select.id='config-'+a.stream+'level';select.name=a.stream+'level';
- for(const [level,description] of [['Emergency','Highest priority'],['Realtime','Time-sensitive'],['Deadline','Complete before arrival'],['BestEffort','Remaining capacity'],['None','Lowest priority']]){
+ for(const [level,description] of [['Emergency','Highest priority'],['Realtime','Time-sensitive'],['Deadline','기한 목표형 / Completion target, not guaranteed'],['BestEffort','Remaining capacity'],['None','Lowest priority']]){
   const option=document.createElement('option');option.value=level;option.textContent=level+' · '+description;select.append(option);
  }select.value=a.qosLevel;configInputs[a.stream+'level']=select;label.append(select);card.append(label);
  const minimumLabel=document.createElement('label'),minimumText=document.createElement('span');
@@ -88,8 +88,8 @@ configForm.onsubmit=e=>{
  speedKmh:Number(configInputs.speed.value),borderKm:Number(configInputs.distance.value),
  wirelessCoverage:Array.from({length:4},(_,index)=>configInputs['coverage'+index].value)};
  if(Object.values(value.radios).some(r=>r.minMbps>r.maxMbps)){configError.textContent='Min must not exceed Max';return;}
- if(value.applications.some(a=>!a.name)||new Set(value.applications.map(a=>a.name)).size!==value.applications.length){configError.textContent='Application names must be nonempty and unique';return;}
- if(!value.applications.some(a=>a.enabled)){configError.textContent='Select at least one application to Deploy';return;}
+ if(value.applications.some(a=>!a.name)||new Set(value.applications.map(a=>a.name)).size!==value.applications.length){configError.textContent='Model names must be nonempty and unique';return;}
+ if(!value.applications.some(a=>a.enabled)){configError.textContent='Select at least one Model type to Deploy';return;}
  if(value.applications.some(a=>a.enabled&&a.qosLevel==='Deadline'&&a.downloadMB<=0)){window.alert('Deadline 시뮬레이션에는 Download (MB)가 필요합니다 (1 MB 이상).');return;}
  window.demoConfig=value;document.getElementById('speed').value=value.speedKmh;
  for(const a of window.QOS_APPLICATIONS){const cfg=value.applications.find(c=>c.stream===a.stream);a.name=cfg.name;a.required=cfg.requiredMbps;}

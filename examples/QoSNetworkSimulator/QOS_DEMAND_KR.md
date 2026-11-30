@@ -2,13 +2,15 @@
 SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
 SPDX-License-Identifier: Apache-2.0
 -->
+
+> **Deadline · 기한 목표형:** 완료 기한을 목표로 대역폭을 조정합니다. **기한내에 완료를 보장하지 않습니다.**
 # 요구량 기반 QoS 배분
 
 ## 요구량, 최소 요청량, 실제 수신량의 차이
 
-기본 실험의 네 앱은 Emergency 7 Mbps, Realtime 15 Mbps, BestEffort 30 Mbps,
-Deadline 송신 상한 80 Mbps로 시작합니다. 이는 네 앱에 그 속도가 보장된다는 뜻이
-아닙니다. 요구량은 앱이 보내려는 양, Min은 같은 등급 안에서 우선 반영할 최소
+기본 실험의 4가지 Model 유형은 Emergency 7 Mbps, Realtime 15 Mbps, BestEffort 30 Mbps,
+Deadline 송신 상한 80 Mbps로 시작합니다. 이는 4가지 Model 유형에 그 속도가 보장된다는 뜻이
+아닙니다. 요구량은 Model이 보내려는 양, Min은 같은 등급 안에서 우선 반영할 최소
 요청량, 할당은 제품이 계산한 목표, RX는 실제 받은 속도입니다. 특히 혼잡으로
 낮아진 RX를 원래 수요로 사용하면 배분이 계속 줄어들 수 있어 원본 송신 수요를
 따로 보고합니다.
@@ -20,7 +22,7 @@ Deadline 송신 상한 80 Mbps로 시작합니다. 이는 네 앱에 그 속도�
   그 등급의 남은 요구량을 충족한다. 같은 등급의 부족분은 비례 배분한다.
   낮은 등급의 Min이 높은 등급의 요구량보다 우선하지 않으며 물리적 보장은 아니다.
 - Deadline은 남은 다운로드 bytes와 목적지까지 남은 시간으로 필요 Mbps를 계산한다.
-  추가 가속은 다른 앱의 요구량을 충족하고도 남는 용량에만 허용한다.
+  추가 가속은 다른 Model의 요구량을 충족하고도 남는 용량에만 허용한다.
 - `targetBandwidthMbps`는 선택적인 승인된 요구량 상한이며 Min과 별개.
 - 요구량 보고가 없으면 미확인/포화로 취급하며 상태에 `demandKnown=false` 표시.
   제한된 RX를 요구량으로 추정하지 않으며 30Mbps 등의 고정 추정값도 사용하지 않음.
@@ -44,10 +46,10 @@ qos-network-client --report-demand MODEL_ID MBPS
 ```
 
 보고는 등록된 모델에만 허용되며 등록 해제 시 삭제된다. 현재 API는 기존
-노드 로컬 loopback 신뢰 경계를 사용한다. 원격 인증/앱별 권한, 자동 요구량 추정,
+노드 로컬 loopback 신뢰 경계를 사용한다. 원격 인증/Model별 권한, 자동 요구량 추정,
 보고 TTL은 제공하지 않는다. 보고자는 목표 변경/중지 시 갱신해야 한다.
 
-네 앱을 함께 보는 계산 예로 Emergency 7 Mbps, Realtime 15 Mbps,
+4가지 Model 유형을 함께 보는 계산 예로 Emergency 7 Mbps, Realtime 15 Mbps,
 BestEffort 30 Mbps를 요청하고 Deadline은 500 MB·250초가 남았다고 가정한다.
 전달 효율이 1.0이면 Deadline 필요 속도는 16 Mbps다. 가용량이 40 Mbps일 때
 Emergency 7 → Realtime 15 → Deadline 16 → BestEffort 2 Mbps 순으로 배분한다.

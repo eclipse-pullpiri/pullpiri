@@ -138,6 +138,12 @@ Deadline은 완료 기한을 목표로 대역폭을 조정하지만 **기한내�
 
 ## Deployment Considerations
 
+### Limitation
+
+현재 QoS는 노드 로컬 동작만 지원합니다. Master에서 대상 Slave로 QoS 등록을 전달하거나
+Slave의 인터페이스·네트워크 설정을 자동 구성하는 기능은 없으며, 노드별 사전 설정이
+필요합니다. 다중 노드 QoS 연동은 Next Version에서 추가 구현할 예정입니다.
+
 ### 데모와 실제 서비스의 구분
 
 Web, DemoControl, 외부 무선 Simulator와 비교용 송수신 워커는 **QoS 설명을 위한

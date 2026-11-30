@@ -137,6 +137,13 @@ compliance and safety certification are not guaranteed.
 
 ## Deployment Considerations
 
+### Limitation
+
+QoS currently supports node-local operation only. Master-to-Slave QoS registration
+and automatic provisioning of Slave network interfaces/settings are not implemented;
+each node requires prior network configuration. Multi-node QoS integration is planned
+for the next version.
+
 ### Separate the Demo from the Service
 
 The Web, DemoControl, wireless Simulator and comparison workers demonstrate QoS;

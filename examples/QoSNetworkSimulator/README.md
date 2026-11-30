@@ -4,18 +4,51 @@ SPDX-License-Identifier: Apache-2.0
 -->
 # QoSNetworkSimulator
 
-Real TCP senders/receivers and an external wireless emulator for Pullpiri network QoS.
+This example shows how Pullpiri shares limited network bandwidth between applications
+with different priorities and download deadlines. Its graphs use real TCP sender and
+receiver counters, not synthetic throughput. Vehicle movement and 4G/5G conditions
+are emulated; the example does not connect to a physical modem or vehicle.
 
-- [Architecture, CONFIG, and headless verification](CONFIGURATION.md)
-- [Screenshots and screen walkthrough](CONFIGURATION.md#screen-walkthrough)
-- [Product priorities, compatibility, and zero-rate recovery](../../doc/guides/network-qos.md)
-- [Product interfaces and constraints](../../doc/guides/network-qos.md)
+## Four applications, not four deployed workers
 
-- [Installation and initial configuration](INSTALL_RUN.md)
-- [한국어 설치 및 초기 설정](INSTALL_RUN_KR.md)
-- Listener: `config/web.conf`, currently `http://10.231.178.206:11832`.
-- Stock-kernel PRIO classification and per-flow TBF limits; no custom kernel module.
-- Zero allocation means 1,000 bytes/s (8kbit/s), not strict zero traffic.
-- No ACK injection or receiver read suspension. App workers use artifact lifecycle;
-  only the external wireless simulator is created directly by the example.
-- The unauthenticated HTTP interface is intended only for access-controlled lab networks.
+CONFIG contains four applications, all enabled by default. Names and priorities are
+editable; the table uses the exact default display names from the implementation.
+
+| Default name | Traffic represented | Default QoS level | Required RX | Download |
+|---|---|---|---:|---:|
+| `EmergncyLocation` | Emergency location updates | Emergency | 7 Mbps | 0 MB: continuous |
+| `VideoPhone` | Video call | Realtime | 15 Mbps | 0 MB: continuous |
+| `VideoStream` | Video streaming | BestEffort | 30 Mbps | 0 MB: continuous |
+| `ADMapDownload` | Map download before arrival | Deadline | 80 Mbps | 500 MB |
+
+Each application needs a sender and receiver in each of two comparison branches.
+With all four enabled, `4 applications × 2 branches × 2 endpoints = 16 Models`
+are deployed through the artifact API. One additional external wireless Simulator
+Pod makes **17 experiment workers**. The example creates that Pod directly; it is
+not a Model submitted to Pullpiri. Disabling Deploy reduces the endpoint count.
+
+## What is compared?
+
+- **Original** runs the same TCP workers without application `spec.qos` registration.
+- **Managed / Pullpiri** registers receiver Model requirements with the product allocator.
+- Both branches use the same radio capacity settings, but independent queues and
+  losses. A single run is not proof of improvement or a completion-time guarantee.
+
+For example, at 20 Mbps, Emergency receives a 7-Mbps target and Realtime gets the
+remaining 13 Mbps. Deadline and BestEffort can temporarily receive zero targets.
+When capacity recovers, the allocator recalculates Deadline demand from remaining
+bytes and time. Allocations are targets: loss and retransmission can make measured
+receiver throughput lower.
+
+## Suggested reading order
+
+1. [Installation and initial configuration](INSTALL_RUN.md): prerequisites, builds and first start.
+2. [Screens and CONFIG](CONFIGURATION.md): application settings, branches and graph interpretation.
+3. [Product Network QoS](../../doc/guides/network-qos.md): interfaces, allocation examples and limits.
+4. [한국어 안내](README_KR.md): Korean walkthroughs, including Deadline and submitted YAML.
+
+The Web listener is configured in `config/web.conf`. Stock-kernel PRIO classification
+and per-flow TBF enforce limits; no custom kernel module is needed. A zero allocation
+retains a 1,000-bytes/s (8-kbit/s) maintenance floor, so it is not a complete block.
+There is no ACK injection or receiver read suspension. The unauthenticated HTTP
+interface is intended only for access-controlled lab networks.

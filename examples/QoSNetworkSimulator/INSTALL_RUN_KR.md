@@ -90,9 +90,7 @@ QoS 등록, NodeAgent namespace 지원, artifact API는 기존 플랫폼 절차�
 | `/etc/pullpiri/settings.yaml:ro` | 기존 노드/플랫폼 설정 |
 | `/run/pullpiri-qos/network:/observations:ro` | 무선 용량 관측 경로 |
 
-오류를 피하려고 무조건 privileged 권한을 추가하지 마세요.
-현재 호스트는 정지한 기존 컨테이너에 실행 바이너리를 갱신한 상태입니다.
-이전 이미지로 컨테이너를 재생성하면 변경이 사라지므로 재생성 시 위 새 이미지를 사용하세요.
+필요한 권한만 부여하고, 컨테이너 생성 시 빌드한 이미지를 사용하세요.
 
 QoSManager 설정 파일은 Policy가 아닙니다. 아래 예제 파일을 호스트에 설치하고, QoSManager 컨테이너에 읽기 전용 마운트한 뒤 `PULLPIRI_QOS_CONFIG=/etc/pullpiri/qos-network.json`을 설정하세요. 기존 컨테이너 실행 명령에 이 환경변수와 마운트를 추가해야 합니다. Model의 앱별 QoS 값은 변경하지 않습니다.
 
@@ -126,16 +124,7 @@ sudo python3 "$SIM/network_lab.py" status
 적용할 때는 허용 목록을 확인하고 유지보수 시간에만 재시작하세요.
 QoS 실행기의 input namespace allowlist는 워커용 목록과 별개입니다.
 
-이전 application HTB에서 전환할 때는 실행/워커가 없는지 확인하고 DemoControl과
-QoS 관리자를 정지한 뒤 다음을 확인하세요.
-
-```bash
-sudo ip netns exec ppq-managed-input tc qdisc show dev out0
-```
-
-이 예제 소유의 이전 root `htb 7a:`가 있을 때만 제거합니다. 다른 qdisc는 삭제하지
-마세요. 새 실행기는 소유하지 않은 root를 자동 삭제하지 않고 오류로 반환합니다.
-커스텀 커널 모듈은 필요하지 않습니다.
+QoSManager는 소유하지 않은 root qdisc를 자동 삭제하지 않습니다. 전용 인터페이스를 사용하고 기존 큐와의 충돌 여부를 확인하세요. 커스텀 커널 모듈은 필요하지 않습니다.
 
 ## 5. 서비스 설치와 기동
 
@@ -170,20 +159,26 @@ PULLPIRI_RECEIVER_DIR=/run/pullpiri-qos/network node server.js
 ## 6. Web 초기 설정과 실행
 
 1. `http://10.231.178.206:11832/`에 접속합니다. 이전 Finished 상태는 Reset하고 Idle을 기다립니다.
-2. CONFIG에서 앱 배포 여부, 이름, Required RX, QoS Level, Download MB를 지정합니다.
+2. CONFIG에서 네 앱의 Deploy가 선택되었는지 확인합니다. 기본 앱은
+   `EmergncyLocation`(Emergency, 7 Mbps), `VideoPhone`(Realtime, 15 Mbps),
+   `VideoStream`(BestEffort, 30 Mbps), `ADMapDownload`(Deadline, 80 Mbps)입니다.
+   네 앱 모두 선택하면 송수신 Model 16개와 외부 무선 Simulator Pod 1개를 실행합니다.
    Required RX는 Source 목표 송신량이지 실측 속도나 자동 Min 예약이 아닙니다.
 3. 최초 확인은 Use YAML Min을 해제합니다. 체크하면 명시적 최소 예약을 추가합니다.
 4. 선택된 Deadline 앱에는 양수 Download MB가 필요합니다. 복구 전에 다운로드가
    끝나지 않도록 복구 실험은 1,000MB로 설정합니다.
 5. 고정 용량 실험은 5G Min=Max=100, 4G Min=Max=8, 주기 3초,
    속도 120km/h, 거리 10km, 재생 1x로 설정하고 Save settings → Start합니다.
-6. 300초 주행은 75초씩 5G→4G→5G→4G입니다. 첫 저속→고속 복구는 150초입니다.
+6. Wireless Coverage를 기본값 **4G → 5G → 4G → 5G**로 확인합니다.
+   300초 주행은 구간별 75초이며 첫 저속→고속 전환은 75초, 다음은 225초입니다.
 7. 할당값 외에 실제 누적 수신량과 TPUT을 확인하세요. 커널 설정 verified만으로
    TCP 복구 성공을 판단하지 않습니다. Pause/Resume은 실험 시계를 제어합니다.
 8. 유지보수 전 Stop/Reset하고 예제 워커가 남지 않았는지 확인하세요.
 
 CONFIG는 페이지 메모리에 있으므로 새로고침하면 기본값으로 돌아갈 수 있습니다.
 접속 주소 파일 `config/web.conf`는 별도로 디스크에 유지됩니다.
+각 설정의 뜻과 그래프 판독 예시는 [화면과 CONFIG 사용법](CONFIGURATION_KR.md)을
+참고하세요. 특히 할당 목표, 실제 RX, API 접수와 워커 준비 상태를 구분해야 합니다.
 
 ## 7. 동작과 제약
 
@@ -218,4 +213,4 @@ sudo ip netns exec ppq-managed-input tc -s qdisc show dev out0
 - 워커 준비 실패: artifact 기록, NodeAgent 로그, 이미지, namespace allowlist를 확인합니다.
   artifact HTTP accepted만으로 준비 완료라고 판단하지 마세요.
 - 브라우저 자동 테스트에는 별도 Playwright 설치가 필요합니다. 생성 캡처,
-  이전 마이그레이션 스크립트와 실험 커널 패치는 포함하지 않습니다.
+  실험 커널 패치는 포함하지 않습니다.

@@ -6,12 +6,31 @@ SPDX-License-Identifier: Apache-2.0
 
 - [한국어](network-qos_KO.md)
 
+## What this feature does
+
+When applications share a link whose capacity drops, not all requests can be met.
+Network QoS reads Model priorities and download deadlines, chooses allocation
+targets, and applies per-flow limits through the Linux kernel. These are control
+targets, not guarantees of actual throughput or packet latency.
+
+The [Simulator example](../../examples/QoSNetworkSimulator/README.md) compares
+**four applications**: emergency location, video call, video streaming and map
+download. Enabling all four deploys 16 sender/receiver Models across Original and
+Managed branches, plus one externally created wireless Simulator Pod. Four is the
+example's application count, not the product's maximum supported Model count.
+
 ## System architecture / data flow
 
 - Model / Package → ActionController QoS validation → workload launch → `RegisterModel` → node-local QoS Manager
 - Application observations → `ReportObservations` → required-rate calculation → allocation → Linux PRIO / per-flow TBF / destination-port filters
 - Termination → `RemoveModel` → flow removal; final registration removal → root cleanup
 - External responsibilities: existing network topology, offered-load/progress reporting, optional capacity provider
+
+The application declares requirements; ActionController owns registration and
+removal around workload lifecycle. An external reporter supplies offered demand,
+received bytes and remaining time. QoS Manager calculates targets within the
+operator's network budget and applies kernel settings. The Web observes these
+results rather than making the product's allocation decisions.
 
 ## Interface specification
 
@@ -31,6 +50,12 @@ spec:
     - {name: app, image: example.org/map-downloader:1}
 ```
 
+This YAML illustrates the field layout, not a ready-to-run workload: replace the
+`example.org` image and prepare the namespace, network path and observation reporter.
+`destinationPort` identifies the TCP flow. `targetBandwidthMbps: 80` caps demand;
+it does not reserve 80 Mbps. `downloadTargetBytes` specifies the 500-MB goal.
+Containers remain under `spec.containers`, without a new `spec.pod` wrapper.
+
 - Model `spec.qos` supplies application requirements; no QoS Policy document, Package policy reference or storage key is created.
 - Existing PolicyManager placement and fault handling remain unchanged.
 - QoSManager loads and validates operator-owned network configuration from `PULLPIRI_QOS_CONFIG` at startup. RPC callers cannot override it.
@@ -44,6 +69,11 @@ spec:
 - Explicit `None`: lowest managed level; omitted `spec.qos`: registration bypass
 
 ### Allocation
+
+Think of the algorithm as satisfying higher levels first and passing the remainder
+down. With 20 Mbps available, Emergency demand of 7 Mbps receives a 7-Mbps target
+and Realtime demand of 15 Mbps receives 13 Mbps. Lower-level minima cannot take
+capacity ahead of these requests.
 
 - Processing order: **Emergency → Realtime → Deadline → BestEffort → None**; higher-level demand satisfied before allocation to the next level
 - Priority meaning: order of bandwidth allocation under contention, not fixed percentages or automatic packet-latency guarantees
@@ -77,6 +107,16 @@ spec:
 
 - 40-Mbps row: Emergency 7 + Realtime 15 → remaining 18; Deadline 16 → BestEffort 2 Mbps
 - Same row at delivery efficiency 0.8: compensated Deadline demand 20 Mbps; actual allocation limited to remaining 18 Mbps; BestEffort 0 Mbps; current-plan deadline risk
+
+The 16-Mbps Deadline target comes from sending 500 MB in 250 seconds. An 80-Mbps
+ceiling therefore does not mean requesting the entire ceiling on every cycle.
+Delivery losses can increase compensated demand, but not ahead of Emergency or
+Realtime. Extra acceleration is allowed only after other applications' demand is
+met. A completed download releases its demand.
+
+Zero in this table means a payload target, not a strict traffic block: kernel
+maintenance floors can still permit small transfers. These are explanatory
+calculations, not measured performance or completion guarantees.
 
 ### Observations / settings
 

@@ -4,6 +4,20 @@ SPDX-License-Identifier: Apache-2.0
 -->
 # Simulator configuration
 
+[한국어 화면 안내](CONFIGURATION_KR.md)
+
+This example runs four applications: emergency location updates, a video call,
+video streaming and a map download. Each has a sender and receiver in both an
+Original branch and a Managed branch. The Managed receivers declare QoS requirements;
+Original workers do not. With all applications selected, this means **16 endpoint
+Models submitted through the artifact API and one externally created radio Pod**,
+not four total deployed Models. Disabling an application removes all four of its endpoints.
+
+The radio emulator controls the network conditions, while the product Rust allocator
+decides how to share capacity. The Web displays their counters and results; it does
+not implement a second allocation algorithm. Installation commands and prerequisites
+are in the [installation guide](INSTALL_RUN.md).
+
 ## System architecture / data flow
 
 - Browser → `server.js` → DemoControl HTTP `127.0.0.1:50092` → native Scenario/Package/Model pipeline
@@ -25,6 +39,57 @@ SPDX-License-Identifier: Apache-2.0
 - 4G: 8–25 Mbps; 5G: 50–100 Mbps; updates: 3 active seconds; fixed capacity: equal Min/Max
 - Screenshots: [dashboard](docs/images/overview.png), [configuration](docs/images/configuration.png); captured layouts, not current-default evidence
 
+### Set up the four applications
+
+Open CONFIG while the experiment is Idle. The default names are `EmergncyLocation`,
+`VideoPhone`, `VideoStream` and `ADMapDownload`. Their levels are Emergency, Realtime,
+BestEffort and Deadline respectively. Their default source ceilings are 7, 15, 30 and
+80 Mbps. The first three send continuously; the map download has a 500-decimal-MB target.
+
+**Deploy** selects the application's endpoints in both branches. **Required RX**
+sets offered source load and the Managed Model's `targetBandwidthMbps`; it is not
+a guaranteed receiver rate. **Use YAML Min** adds an explicit `minBandwidthMbps`
+reservation within the selected priority level. Leaving it unchecked does not
+reserve Required RX automatically. **Download (MB)** is a byte target: zero means
+continuous traffic, but an enabled Deadline application must have a positive target.
+
+Save settings configures the next run. It does not update running Models. Stop and
+reset the experiment before trying another configuration. Page reload can restore
+CONFIG defaults; `config/web.conf` is a separate persistent listener setting.
+
+### Understand radio and driving settings
+
+Set radio Min and Max equal for a fixed capacity, or use a range to vary capacity
+at the configured interval. Wireless Coverage has four selectors for equal route
+quarters. The default is **4G → 5G → 4G → 5G**, with 4G at 8–25 Mbps and 5G at
+50–100 Mbps. Both branches receive the same capacity settings, but use independent
+queues and losses, so individual TCP results can differ.
+
+At 120 km/h over 10 km with 1× playback, the run lasts 300 seconds: 75 seconds per
+segment, with low-to-high transitions at 75 and 225 seconds. Playback acceleration
+shortens real time without accelerating TCP; an unchanged download target therefore
+has less time to finish. These are simulated driving inputs, not live vehicle signals.
+
+### Read the dashboard without confusing targets and measurements
+
+First confirm worker readiness, then compare the radio capacity, allocation target
+and actual RX/TPUT. API `accepted` means a request was accepted, not that a Pod is
+ready. Kernel `verified` means the read-back configuration matches the plan, not
+that the target throughput was achieved. Headers, loss and retransmission can make
+actual payload throughput lower than the allocation.
+
+For Deadline, inspect actual received bytes and remaining time. `atRisk` diagnoses
+insufficient expected delivery under the current plan; it does not predict certain
+failure or guarantee success when clear. Finished marks the end of the run and is
+not proof that every download completed on time. Precise completion checks use
+receiver completion counters and `elapsed_seconds`, not the capped UI clock.
+
+Internal / Trace visualizes captured call-boundary events. Missing events alone
+do not establish a service failure. Submitted YAML is also distinct from manifest
+reconstruction: reconstructed data is not proof of an accepted API request.
+
+### Configuration JSON reference
+
 | Field | Contract |
 |---|---|
 | `applications` | Ordered ad/realtime/ivi/deadline entries; at least one enabled |
@@ -35,7 +100,7 @@ SPDX-License-Identifier: Apache-2.0
 | `speedKmh`, `borderKm` | 10–150 km/h; 0.01–1000 km |
 | `wirelessCoverage` | Four `4G`/`5G` entries; all 16 combinations supported |
 
-- Duration: `round(borderKm / speedKmh × 3600 / playbackRate)`; 1–630 seconds; playback 1/5/10
+- Duration: `round(borderKm / speedKmh × 3600 / playbackRate)`; 1–630 seconds; Web offers 1×/5×, backend also accepts 10×
 - CONFIG without coverage: compatibility route 5G → 4G → 5G → 4G
 - Services/images/install commands: [installation](INSTALL_RUN.md); product contracts: [Network QoS](../../doc/guides/network-qos.md)
 
@@ -58,5 +123,4 @@ SPDX-License-Identifier: Apache-2.0
 - Worker/counter errors or stale observations: error exposure; no synthetic telemetry replacement
 - Verification scope: unit/UI tests separate from real-traffic completion; `standalone_check.py` for authorized idle-lab measurement
 - Headless checker prerequisites: stopped Web/DemoControl services; active native API/NodeAgent/QoS services; guaranteed service restoration after failure
-- Deployment check, run `00a3e74d-dff8-40d1-9cd0-fb813adca59f`: 500 MB, 300 s, 4G → 5G → 4G → 5G; Original completion 278.925 s; Managed completion 300.502 s; strict deadline miss despite complete final counter
-- Measurement evidence: receiver `elapsed_seconds` and completion counters; UI time capped at 300 s, unsuitable as precise completion evidence; one randomized run, no causal A/B improvement claim
+- Completion evidence must use receiver `elapsed_seconds` and completion counters. A complete final byte counter can still represent a missed deadline if completion occurred after the time limit. A single randomized run cannot establish causal A/B improvement.

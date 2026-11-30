@@ -9,10 +9,10 @@ const path = require('node:path');
 // Invoke the product Rust allocator, not a second JavaScript implementation.
 function plan(input) {
   return new Promise((resolve, reject) => {
-    const binary = path.join(__dirname, '../../src/target/debug/qos-plan');
+    const binary = path.join(__dirname, '../../src/target/debug/qos-network-plan');
     const child = execFile(binary, [], {timeout: 10000, maxBuffer: 256 * 1024}, (error, stdout, stderr) => {
       if (error) return reject(new Error(error.code === 'ENOENT'
-        ? 'Build qos-plan first: cargo build -p actioncontroller --bin qos-plan'
+        ? 'Build qos-network-plan first: cargo build -p actioncontroller --bin qos-network-plan'
         : (stderr.trim() || 'QoS planner failed')));
       try {resolve(JSON.parse(stdout));} catch {reject(new Error('Invalid planner response'));}
     });

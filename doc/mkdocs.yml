@@ -108,6 +108,10 @@ nav:
   - Why Pullpiri: why-pullpiri.md
   - Architecture: architecture/index.md
 
+#  - Guides:
+#      - Getting Started: guides/getting-started.md
+#      - Development: guides/development.md
+
   - Guides:
       - Getting Started: guides/getting-started.md
       - Network QoS: guides/network-qos.md

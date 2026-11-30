@@ -91,9 +91,7 @@ security configuration, loopback RPC connectivity, environment and mounts:
 | `/etc/pullpiri/settings.yaml:ro` | Node identity and platform settings |
 | `/run/pullpiri-qos/network:/observations:ro` | Capacity observation directory |
 
-Do not grant extra privileges just to bypass errors. On the current host the
-executor binary was updated in its stopped container. Recreating that container
-from an old image loses the update; use the new image when recreating it.
+Grant only required privileges and use the built image when creating the container.
 
 The QoSManager configuration is not a Policy resource. Install this example on the host, mount it read-only in the manager container, and set `PULLPIRI_QOS_CONFIG=/etc/pullpiri/qos-network.json`. Add the environment variable and mount to the existing container definition. Application QoS values remain in Model YAML.
 
@@ -127,16 +125,7 @@ Apply `systemd/30-runtime-pods.conf` to the actual existing NodeAgent service's
 drop-in directory during maintenance; verify its namespace allowlist before restart.
 The QoS executor's input-namespace allowlist is separate from the worker allowlist.
 
-For migration from the old application HTB, first confirm no run/workers are active,
-stop DemoControl and the QoS manager, then inspect:
-
-```bash
-sudo ip netns exec ppq-managed-input tc qdisc show dev out0
-```
-
-Remove only the old example-owned root `htb 7a:` if present. Never delete unrelated
-queues. The new executor rejects a non-owned root instead of silently replacing it.
-No custom kernel module is needed.
+QoSManager does not delete non-owned root qdiscs. Use a dedicated interface and check for conflicting queues. No custom kernel module is required.
 
 ## 5. Install and start services
 
@@ -171,28 +160,35 @@ PULLPIRI_RECEIVER_DIR=/run/pullpiri-qos/network node server.js
 ## 6. Initial browser settings
 
 1. Open `http://10.231.178.206:11832/`. Reset a finished run and wait for Idle.
-2. Open CONFIG. Select apps, names, Required RX, QoS Level and Download MB.
+2. Open CONFIG and confirm the four applications are selected: `EmergncyLocation`
+   (Emergency, 7 Mbps), `VideoPhone` (Realtime, 15 Mbps), `VideoStream`
+   (BestEffort, 30 Mbps) and `ADMapDownload` (Deadline, 80 Mbps). Selecting all four
+   launches 16 endpoint Models and one externally managed wireless Simulator Pod.
    Required RX is source offered load, not measured goodput or an automatic minimum.
 3. Leave Use YAML Min unchecked for the initial test; checking adds an explicit reservation.
 4. A selected Deadline app requires a positive Download MB. Use 1,000 MB to observe
    recovery before the map download finishes.
 5. For a deterministic test set 5G Min=Max=100, 4G Min=Max=8, radio intervals=3s,
    speed=120km/h, distance=10km and playback=1x. Save settings, then Start.
-6. The 300-second scenario has four 75-second segments: 5G→4G→5G→4G.
-   The first low-to-high recovery is at 150 seconds.
+6. Confirm the default Wireless Coverage is **4G → 5G → 4G → 5G**.
+   The 300-second scenario has four 75-second segments, with low-to-high transitions
+   at 75 and 225 seconds.
 7. Check actual received bytes and TPUT as well as allocations. Kernel `verified`
    does not itself prove traffic recovery. Pause/Resume controls the lab clock.
 8. Stop/Reset before maintenance and confirm no demo workers remain.
 
 CONFIG is browser page-memory state and may reset on reload. `config/web.conf`
 is a separate persistent listener configuration.
+See [Screens and CONFIG](CONFIGURATION.md) for field explanations and dashboard
+interpretation. Distinguish allocation targets from measured RX, and API acceptance
+from worker readiness.
 
 ## 7. Behavior and limits
 
 The product allocator determines targets; PRIO with per-flow TBF enforces ceilings.
 Zero allocation maps to 8kbit/s (1,000 bytes/s), not strict zero. Floors and the
 1kbit/s unclassified band are budgeted, so positive targets can be reduced slightly.
-HTB borrowing is no longer available. One approved interface scope supports up to
+Unused-bandwidth borrowing is not provided. One approved interface scope supports up to
 15 classified flows; PRIO's last band is reserved for unclassified traffic.
 PRIO band order follows registration order, not a separate QoS-level scheduler;
 application priority is expressed by the product's allocation calculation.
@@ -220,4 +216,4 @@ sudo ip netns exec ppq-managed-input tc -s qdisc show dev out0
 - Worker startup error: inspect artifact receipts, NodeAgent logs, image and allowlists.
   HTTP artifact acceptance is not readiness.
 - Browser automation requires a separately installed Playwright. Generated captures,
-  old migration scripts and experimental kernel patches are not included.
+  experimental kernel patches are not included.

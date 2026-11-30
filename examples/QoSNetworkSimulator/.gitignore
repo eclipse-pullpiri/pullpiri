@@ -7,3 +7,5 @@ node_modules/
 *.log
 screenshots/
 test-results/
+.qos-*-fixture*.json
+.qos-*-fixture*.png

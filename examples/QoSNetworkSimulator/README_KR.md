@@ -3,8 +3,9 @@ SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
 SPDX-License-Identifier: Apache-2.0
 -->
 
-> **Deadline · 기한 목표형:** 완료 기한을 목표로 대역폭을 조정합니다. **기한내에 완료를 보장하지 않습니다.**
 # QoSNetworkSimulator
+
+> **Deadline · 기한 목표형:** 완료 기한을 목표로 대역폭을 조정합니다. **기한내에 완료를 보장하지 않습니다.**
 
 이 예제는 무선 대역폭이 부족해질 때 Pullpiri가 Model의 중요도와 다운로드
 기한에 따라 대역폭을 어떻게 나누는지 보여 줍니다. 그래프용 가상 수치가 아니라

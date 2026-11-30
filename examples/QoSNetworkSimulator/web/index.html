@@ -25,7 +25,7 @@ displayed by the client rather than hidden with synthetic telemetry.
 <div class="panel-title"><span>QoS settings / measured class traffic</span><span id="syncBadge" class="badge">Awaiting input BW</span></div>
 <div class="reconcile-body"><div class="allocation"><h3>🎯 Desired allocation <small>Kernel policy target</small></h3><div class="allocation-track"><div id="desiredAd" class="ad-fill">Location</div><div id="desiredRealtime" class="realtime-fill">VideoPhone</div><div id="desiredIvi" class="ivi-fill">IVI</div></div><div class="allocation-value" id="desiredValue">Active after departure</div></div>
 <div class="allocation"><h3>📡 Actual allocation <small>Delivered payload</small></h3><div class="allocation-track"><div id="actualAd" class="ad-fill">Location</div><div id="actualRealtime" class="realtime-fill">VideoPhone</div><div id="actualIvi" class="ivi-fill">IVI</div></div><div class="allocation-value" id="actualValue">Active after departure</div></div></div>
-<div class="reconcile-bottom"><strong id="visualCaption" aria-live="polite">QoS follows received input BW and YAML, not the map deadline.</strong><label hidden><input id="holdMismatch" type="checkbox"> Legacy preview pacing</label><span id="syncCount">Settings / measurements</span></div>
+<div class="reconcile-bottom"><strong id="visualCaption" aria-live="polite">QoS target ≠ measured TCP payload RX. Deadline completion is not guaranteed.</strong><label hidden><input id="holdMismatch" type="checkbox"> Preview pacing</label><span id="syncCount">Settings / measurements</span></div>
 </div>
 <section class="engineering panel">
 <div class="panel-title"><span>QoS / ACTUAL INTERNAL CALL LOG</span><span id="traceCycle" class="badge">NO CORRELATION</span></div>

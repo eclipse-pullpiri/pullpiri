@@ -159,6 +159,8 @@ async function metrics(page){
         await page.locator('.yaml-submission').click();
         await page.waitForFunction(()=>document.getElementById('yamlContent').textContent.includes('kind: Scenario'));
         assert.equal(await page.locator('#yamlContent').textContent(),savedYaml);
+        assert.match(await page.locator('#yamlContentNote').textContent(),/QoS용 Policy 문서나 Package policy 참조를 생성하지 않습니다/);
+        assert.doesNotMatch(await page.locator('#yamlContentNote').textContent(),/공용 Policy를 첫 managed/);
         const redLines=await page.locator('#yamlContent .yaml-qos-added').allTextContents();
         assert.match(redLines.join(''),/qos:\n.*level: Emergency/s);
         assert.match(redLines.join(''),/networkQos:\n.*budgetMbps: 100/s);

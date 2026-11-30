@@ -50,14 +50,14 @@ window.renderNativeQoS=function(s){
   let panel=document.getElementById('applicationMonitor');
   if(!panel){
     panel=document.createElement('div');panel.id='applicationMonitor';panel.className='section application-monitor';
-    const title=document.createElement('h3');title.textContent='Application bandwidth';panel.append(title);
+    const title=document.createElement('h3');title.textContent='Model bandwidth';panel.append(title);
     const table=document.createElement('table');
     const head=table.createTHead(),groups=head.insertRow();groups.className='bandwidth-groups';
-    for(const [label,span,kind] of [['Application requirements',2,'requirements'],['Original · No QoS',2,'original'],['Pullpiri · QoS enabled',3,'managed']]){
+    for(const [label,span,kind] of [['Model requirements',2,'requirements'],['Original · No QoS',2,'original'],['Pullpiri · QoS enabled',3,'managed']]){
       const th=document.createElement('th');th.textContent=label;th.colSpan=span;th.scope='colgroup';th.className='bandwidth-'+kind;groups.append(th);
     }
     const header=head.insertRow();
-    for(const label of ['Application','Required RX','Original RX','Average','Pullpiri RX (QoS)','Average','QoS Target']){
+    for(const label of ['Model','Required RX','Original RX','Average','Pullpiri RX (QoS)','Average','QoS Target']){
       const th=document.createElement('th');th.textContent=label;th.scope='col';header.append(th);
       th.className=header.cells.length>=5?'bandwidth-managed':header.cells.length>=3?'bandwidth-original':'bandwidth-requirements';
       if(label==='QoS Target')th.title='Applied allocation target based on the selected QoS Level and Required RX. Not measured received payload.';

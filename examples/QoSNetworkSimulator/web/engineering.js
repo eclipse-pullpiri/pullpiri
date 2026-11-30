@@ -224,7 +224,8 @@ function renderEngineering() {
     box.onclick=()=>selectTraceNode(key);
     box.onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();selectTraceNode(key);}};
     svg.append(box);
-    const file={NetworkService:'network_service.rs',NetworkQoS:'network_qos.rs',NetworkPolicyExecutor:'network.rs'}[name];
+    const file={QosNetworkManager:'qos-network-manager.rs',NetworkService:'qos-network-manager.rs',
+      NetworkQoS:'qos-network-levels.rs',NetworkPolicyExecutor:'qos-network-manager.rs'}[name];
     svg.append(svgNode('text',{x,y:51+offset,'text-anchor':'middle',fill:'#91a5bf','font-size':9},file|| (actualChain?'Observed call participant':'No captured call')));
     svg.append(svgNode('line',{x1:x,x2:x,y1:56+offset,y2:diagramHeight-8,stroke:'#35475e','stroke-dasharray':'4 5'}));
   });
@@ -311,7 +312,7 @@ async function showSubmittedYaml(id,button){
     $('yamlContentTitle').textContent=`${value.entry.name} · ${value.entry.status==='reconstructed'?'manifest 재구성 (전송 원문 아님)':value.entry.action+' · '+value.entry.status}`;
     renderSubmittedYaml(value.entry.yaml);
     $('yamlContentNote').textContent=(value.entry.status==='reconstructed'?'현재 manifest에서 재구성한 YAML이며 실제 전송 원문·접수 결과는 확인할 수 없습니다. ':'Web에서 전송한 원문입니다. ')+
-      '새 실행은 공용 Policy를 첫 managed 수신 요청에 포함합니다. 과거 Original 요청에 포함된 Policy는 당시 전송 원문이며 Original 모델의 QoS 적용을 의미하지 않습니다.';
+      '현재 QoS 요구사항은 Managed 수신 Model의 spec.qos에 선언합니다. QoS용 Policy 문서나 Package policy 참조를 생성하지 않습니다.';
     if(value.entry.error)$('yamlHistoryStatus').textContent=`API 전송 실패: ${value.entry.error}`;
   }catch(error){if(request===yamlContentRequest)$('yamlContent').textContent=error.message;}
 }

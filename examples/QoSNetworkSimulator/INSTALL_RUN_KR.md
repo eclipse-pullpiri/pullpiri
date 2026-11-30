@@ -3,8 +3,9 @@ SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
 SPDX-License-Identifier: Apache-2.0
 -->
 
-> **Deadline · 기한 목표형:** 완료 기한을 목표로 대역폭을 조정합니다. **기한내에 완료를 보장하지 않습니다.**
 # 설치, Web 접속 및 초기 설정
+
+> **Deadline · 기한 목표형:** 완료 기한을 목표로 대역폭을 조정합니다. **기한내에 완료를 보장하지 않습니다.**
 
 ## 1. 적용 범위와 준비사항
 
@@ -67,7 +68,7 @@ CLI `--port`는 port만 덮어쓰지만 제공 서비스에서는 사용하지 �
 
 ```bash
 cd "$REPO/src"
-cargo build --locked -p actioncontroller --bin qos-network-manager --bin qos-network-client
+cargo build --locked -p actioncontroller --bin qos-network-manager --bin qos-network-client --bin qos-network-plan
 cd "$REPO"
 sudo podman build -t localhost/pullpiri-qos-worker:v1 \
   -f "$SIM/worker-image/Dockerfile" "$SIM"

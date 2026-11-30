@@ -3,12 +3,13 @@ SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
 SPDX-License-Identifier: Apache-2.0
 -->
 
-> **Deadline · completion target:** bandwidth is adjusted toward a completion deadline. **Completion by the deadline is not guaranteed.**
 # Network QoS
+
+> **Deadline · completion target:** bandwidth is adjusted toward a completion deadline. **Completion by the deadline is not guaranteed.**
 
 - [한국어](network-qos_KO.md)
 
-## What this feature does
+## Overview
 
 When Models share a link whose capacity drops, not all requests can be met.
 Network QoS reads Model priorities and download deadlines, chooses allocation
@@ -21,7 +22,7 @@ download. Enabling all four deploys 16 sender/receiver Models across Original an
 Managed branches, plus one externally created wireless Simulator Pod. Four is the
 example's Model-type count, not the product's maximum supported Model count.
 
-## System architecture / data flow
+## How It Works
 
 - Model / Package → ActionController QoS validation → workload launch → `RegisterModel` → node-local QoS Manager
 - Model observations → `ReportObservations` → required-rate calculation → allocation → Linux PRIO / per-flow TBF / destination-port filters
@@ -34,9 +35,9 @@ received bytes and remaining time. QoS Manager calculates targets within the
 operator's network budget and applies kernel settings. The Web observes these
 results rather than making the product's allocation decisions.
 
-## Interface specification
+## Configuration
 
-### Model / QoSManager
+### Model and QoS Manager
 
 ```yaml
 apiVersion: v1
@@ -70,7 +71,7 @@ Containers remain under `spec.containers`, without a new `spec.pod` wrapper.
 - `targetBandwidthMbps`: optional approved demand ceiling; unknown demand without a ceiling: saturated demand
 - Explicit `None`: lowest managed level; omitted `spec.qos`: registration bypass
 
-### Allocation
+## Bandwidth Allocation
 
 Think of the algorithm as satisfying higher levels first and passing the remainder
 down. With 20 Mbps available, Emergency demand of 7 Mbps receives a 7-Mbps target
@@ -120,39 +121,16 @@ Zero in this table means a payload target, not a strict traffic block: kernel
 maintenance floors can still permit small transfers. These are explanatory
 calculations, not measured performance or completion guarantees.
 
-### Observations / settings
+## Usage Notes
 
-- `ReportObservations`: JSON batch with `sequence`, `observedUnixMs`, `paused`, `applications`
-- Model observation fields: `modelId`, `offeredMbps`, `receivedBytes`, `secondsLeft`; complete coverage of registered Models
-- Deadline remaining bytes: approved `downloadTargetBytes` minus actual `receivedBytes`; completion demand: 0
-- Delivery feedback: cumulative byte deltas over ≥1-second windows; 3-second time-constant EWMA of goodput/allocation; efficiency range 0.5–1.0; initial value 1.0
-- Compensated demand: `requiredMbps / deliveryEfficiency`, bounded by offered/approved ceiling; priority over BestEffort only for compensated demand; capacity release as delivery recovers
-- Diagnostics: `controlMbps`, `recentGoodputMbps`, `deliveryEfficiency`, `atRisk`; current-plan risk: estimated delivered allocation below required rate or expired deadline
-- Default loopback endpoint: `127.0.0.1:50093`; lifecycle owner: ActionController; reporting CLI: `qos-network-client --report-observations` via stdin
-- `PULLPIRI_QOS_LISTEN` / `PULLPIRI_QOS_ENDPOINT`: service bind / client destination
-- `PULLPIRI_QOS_NODE` / `PULLPIRI_QOS_NAMESPACES`: node identity / approved namespaces
-- `PULLPIRI_QOS_CAPACITY_FILE`: optional `capacityMbps`, `observedUnixMs`; absent file configuration: QoSManager budget
-- `PULLPIRI_NAMESPACE_ALLOWLIST`: separate NodeAgent namespace approval
+Deadline adjusts bandwidth toward a completion deadline, but **completion by the deadline is not guaranteed**.
+A zero allocation retains a TCP maintenance floor rather than blocking all traffic.
+The current implementation identifies IPv4 TCP destination-port flows within one approved
+node-local network scope. Prepare namespaces and interfaces in advance. Change QoS
+declarations by terminating and relaunching the Model. Throughput, latency, deadline
+compliance and safety certification are not guaranteed.
 
-## Constraints
+## Further Reading
 
-- One approved scope, at most 15 distinct IPv4 TCP destination-port flows per executor
-- Existing namespace/interfaces and QoSManager configuration required; shaping on egress interface only
-- Capacity capped by QoSManager budget; kernel planning minimum 1 Mbps
-- Zero payload allocation: 1,000 bytes/s maintenance floor per flow, not strict zero; default leaf: 1 kbit/s; all kernel rates within budget
-- No throughput, completion-time, immediate TCP recovery or safety-certification guarantee
-- No persistent registration replay, authenticated remote reporting or Model-level reporting ACL
-- QoS declaration changes through terminate/relaunch; no update/rollback reconciliation
-- Unchanged YAML `spec.containers` / `spec.volumes`; no YAML `spec.pod` nesting; internal Rust access through `model.spec.pod` or `get_podspec()`
-- Platform-specific Navigation / ECU adapter required: DDS, SOME/IP or native API; map-needed checkpoint ETA as `secondsLeft`; routing outside allocator
-- No built-in future-coverage prediction; speed-only distance estimate dependent on initial route distance
-
-## Exception handling requirements
-
-- Invalid manager configuration, node, namespace, classifier or registration: rejection; registration failure: workload rollback
-- Running observations older than 5 seconds: last verified settings retained, error exposure
-- Capacity timestamp older than 5 seconds or over 1 second in future: rejection
-- Duplicate/incomplete observations, invalid values or progress exceeding approved download target: rejection
-- Feedback sampling: pause baseline reset; allocation below 0.1 Mbps excluded from efficiency learning; gap over 5 seconds or counter reversal: feedback reset; ≤2× correction bound
-- Stops, rerouting, destination changes, missing/stale vehicle signals: adapter-owned validity handling; no dedicated route-validity field
-- Unregistered traffic in a dedicated managed scope: restricted default leaf, no automatic Model classification
+- [Integration and Operations Reference](network-qos-reference.md): observation contracts, environment variables, supported scope and error handling.
+- [Simulator walkthrough](../../examples/QoSNetworkSimulator/README.md): installation, running the example and reading its dashboard.

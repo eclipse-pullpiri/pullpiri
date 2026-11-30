@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
 # SPDX-License-Identifier: Apache-2.0
 
-"""External lifecycle of six TCP Sources, six receivers and one external radio Pod.
+"""External lifecycle of selected TCP Model pairs and one external radio Pod.
 
 Waits for receiver readiness, observes owned Models/statistics, and coordinates
 cooperative pause acknowledgements. Only the external Simulator is managed with Podman; Models use the artifact API.
@@ -102,7 +102,7 @@ def status(run):
     return {'enabled': True, 'source': 'pullpiri-artifact-nodeagent', 'resourceKind': 'Mixed',
             'runtimePodCount': sum(p['resourceKind'] == 'Pod' for p in pods),
             'modelCount': sum(p['resourceKind'] == 'Model' for p in pods),
-             'workload': 'six-independent-tcp-sources-and-external-wireless',
+            'workload': 'selected-model-tcp-pairs-and-external-wireless',
             'tcpSourceCount': sum(p['role'] == 'send' for p in pods),
             'runId': run, 'pods': pods, 'stats': stats, 'statsError': error,
             'statsAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'error': None}

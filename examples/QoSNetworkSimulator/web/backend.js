@@ -77,7 +77,7 @@ function acceptState(data){
     const sources=2*apps.filter(a=>a.enabled!==false).length;
     const actualSources=data.podMonitoring?.tcpSourceCount||0;
     liveBadge.textContent=backendCommand.error|| (n.error?`QoS error · ${n.error}`:`TCP · ${sources} Sources planned / ${actualSources} active · External wireless / internal QoS`);
-    liveBadge.title=data.capabilities?.deadline===false?'Deadline 실행은 관리자 서비스 업데이트 후 가능합니다. 기존 3앱은 Deadline Deploy 해제 후 실행할 수 있습니다.':'';
+    liveBadge.title=data.capabilities?.deadline===false?'관리자 서비스가 Deadline을 지원하지 않습니다. 서비스 호환성을 확인하세요.':'';
     $('status').textContent=data.status==='finished'?'Border reached · Run ended':data.status;
     for(const [prefix,s] of [['',data.managed],['original-',data.original]]){
       for(const key of ['ad','realtime','ivi','throughput'])

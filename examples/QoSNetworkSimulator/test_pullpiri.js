@@ -54,7 +54,7 @@ const Controller=require('./pullpiri');
     assert.equal(Object.hasOwn(requests.at(-1).body.config.applications[0],'enabled'),false);
     assert.equal(apps.length,4,'Compatibility must not mutate CONFIG');
     raw.runtime_version='legacy';
-    await assert.rejects(c.command('start',{totalBytes:7000000}),/migration is pending/);
+    await assert.rejects(c.command('start',{totalBytes:7000000}),/Unsupported QosNetworkManager runtime version/);
     c.fetch=async()=>{throw new Error('External manager unavailable');};
     await c.tick();assert.equal(c.state().managed.ad,null);
     assert.match(c.state().network.error,/manager unavailable/);

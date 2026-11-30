@@ -128,7 +128,7 @@ class Manager:
                     raise ValueError('Reset the current run before starting')
                 observed = qos('state')
                 if observed.get('source') != 'pullpiri-qos-network-manager' or observed.get('error'):
-                    raise RuntimeError('New QosNetworkManager is not ready; complete native migration first')
+                    raise RuntimeError('QosNetworkManager is not ready; verify the product service and its configuration')
                 if (observed.get('policy') or {}).get('allocations'):
                     raise RuntimeError('Stale QoS registrations remain; inspect native cleanup before Start')
                 total, rate, speed, capacity = validate_start(body)

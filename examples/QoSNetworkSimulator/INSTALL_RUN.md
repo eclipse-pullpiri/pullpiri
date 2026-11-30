@@ -3,8 +3,9 @@ SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
 SPDX-License-Identifier: Apache-2.0
 -->
 
-> **Deadline · completion target:** bandwidth is adjusted toward a completion deadline. **Completion by the deadline is not guaranteed.**
 # Installation and initial configuration
+
+> **Deadline · completion target:** bandwidth is adjusted toward a completion deadline. **Completion by the deadline is not guaranteed.**
 
 ## 1. Scope and prerequisites
 
@@ -68,7 +69,7 @@ clients using the host/network firewall; do not expose it to the Internet.
 
 ```bash
 cd "$REPO/src"
-cargo build --locked -p actioncontroller --bin qos-network-manager --bin qos-network-client
+cargo build --locked -p actioncontroller --bin qos-network-manager --bin qos-network-client --bin qos-network-plan
 cd "$REPO"
 sudo podman build -t localhost/pullpiri-qos-worker:v1 \
   -f "$SIM/worker-image/Dockerfile" "$SIM"

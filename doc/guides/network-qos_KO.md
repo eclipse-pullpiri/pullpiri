@@ -3,12 +3,13 @@ SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
 SPDX-License-Identifier: Apache-2.0
 -->
 
-> **Deadline · 기한 목표형:** 완료 기한을 목표로 대역폭을 조정합니다. **기한내에 완료를 보장하지 않습니다.**
 # 네트워크 QoS
+
+> **Deadline · 기한 목표형:** 완료 기한을 목표로 대역폭을 조정합니다. **기한내에 완료를 보장하지 않습니다.**
 
 - [English](network-qos.md)
 
-## 이 기능이 해결하는 문제
+## Overview
 
 여러 Model이 같은 네트워크를 사용할 때 무선 용량이 줄어들면 모든 Model의 요구량을
 동시에 충족할 수 없습니다. Network QoS는 Model에 선언된 중요도와 다운로드
@@ -22,7 +23,7 @@ SPDX-License-Identifier: Apache-2.0
 무선 Simulator Pod 1개를 실행합니다. 4가지 Model 유형은 예제의 구성일 뿐 제품이 지원하는
 Model 수를 네 개로 제한한다는 뜻은 아닙니다.
 
-## 시스템 아키텍처의 데이터 흐름
+## How It Works
 
 - Model / Package → ActionController QoS 검증 → 워크로드 시작 → `RegisterModel` → 노드 로컬 QoS Manager
 - Model 관측값 → `ReportObservations` → 필요 속도 계산 → 대역폭 배분 → Linux PRIO / 흐름별 TBF / 목적지 포트 필터
@@ -35,9 +36,9 @@ ActionController는 워크로드의 시작·종료에 맞춰 QoS 등록을 관�
 운영자가 허용한 네트워크 예산으로 목표를 계산하고 커널 설정을 적용합니다.
 Web은 이 과정을 관측하는 화면이며 제품 배분 판단을 대신하지 않습니다.
 
-## 인터페이스 명세
+## Configuration
 
-### Model / QoSManager
+### Model and QoS Manager
 
 ```yaml
 apiVersion: v1
@@ -72,7 +73,7 @@ spec:
 - `targetBandwidthMbps`: 선택적 승인 수요 상한; 수요·상한 모두 미지정 시 포화 수요 취급
 - 명시적 `None`: 최하위 관리 등급; `spec.qos` 생략: 등록 우회
 
-### 배분 예시
+## Bandwidth Allocation
 
 먼저 높은 등급의 수요를 처리하고, 남은 용량을 다음 등급으로 넘긴다고 생각하면
 이해하기 쉽습니다. 예를 들어 Emergency가 7 Mbps, Realtime이 15 Mbps를 요구하는데
@@ -122,39 +123,15 @@ Emergency와 Realtime보다 우선하지 않으며, 조기 완료를 위한 추�
 관측값이 항상 정확히 0이 되지는 않습니다. 표는 배분 규칙을 설명하는 계산 예시이며
 실측 성능이나 완료 보장의 근거로 사용하지 않습니다.
 
-### 관측값 / 환경 설정
+## 사용 시 알아둘 점
 
-- `ReportObservations`: `sequence`, `observedUnixMs`, `paused`, `applications` 포함 JSON 배치
-- Model 필드: `modelId`, `offeredMbps`, `receivedBytes`, `secondsLeft`; 등록 Model 전체 포함
-- Deadline 잔여량: 승인 `downloadTargetBytes` − 실제 `receivedBytes`; 완료 수요: 0
-- 전달 피드백: 누적 바이트 차이의 1초 이상 표본; 실측 처리량/배분량 비율의 시정수 3초 EWMA; 효율 범위 0.5–1.0, 초기값 1.0
-- 보정 수요: `requiredMbps / deliveryEfficiency`; 원본 수요·승인 상한 적용; 보정 필요량만 BestEffort 선행 배분; 전달 효율 회복 시 용량 반환
-- 진단값: `controlMbps`, `recentGoodputMbps`, `deliveryEfficiency`, `atRisk`; 현재 배분의 예상 실효량 부족 또는 기한 경과 시 위험 표시
-- 기본 루프백 주소: `127.0.0.1:50093`; 등록·제거 주체: ActionController; 보고 CLI: stdin 기반 `qos-network-client --report-observations`
-- `PULLPIRI_QOS_LISTEN` / `PULLPIRI_QOS_ENDPOINT`: 서비스 수신 주소 / 클라이언트 목적지
-- `PULLPIRI_QOS_NODE` / `PULLPIRI_QOS_NAMESPACES`: 노드 식별자 / 승인 네임스페이스
-- `PULLPIRI_QOS_CAPACITY_FILE`: 선택적 `capacityMbps`, `observedUnixMs`; 파일 설정 생략 시 QoSManager 예산 사용
-- `PULLPIRI_NAMESPACE_ALLOWLIST`: 별도 NodeAgent 네임스페이스 승인
+Deadline은 완료 기한을 목표로 대역폭을 조정하지만 **기한내에 완료를 보장하지 않습니다.**
+또한 할당 목표가 0이어도 TCP 유지용 하한이 있으므로 완전한 차단은 아닙니다.
+현재는 노드 로컬의 승인된 네트워크 범위에서 IPv4 TCP 목적지 포트로 흐름을 구분하며,
+실제 namespace와 인터페이스는 미리 준비해야 합니다. QoS 선언을 바꾸려면 Model을
+종료한 뒤 다시 시작하세요. 이 기능은 처리량·지연·기한 준수나 안전 인증을 보장하지 않습니다.
 
-## 제약 사항
+## 더 알아보기
 
-- 실행기당 승인 범위 1개, 서로 다른 IPv4 TCP 목적지 포트 흐름 최대 15개
-- 기존 네임스페이스·인터페이스 및 QoSManager 설정 필수; egress 인터페이스만 제한
-- QoSManager 예산 이하 용량 제한; 커널 계획 최소 용량 1 Mbps
-- 페이로드 0 배분: 흐름별 1,000 bytes/s 유지 하한; 엄격한 0 아님; 기본 리프 1 kbit/s; 커널 속도 합계의 예산 준수
-- 처리량·기한 내 완료·즉시 TCP 복구·안전 인증 보장 없음
-- 영속 등록 복구·인증된 원격 보고·Model 단위 보고 ACL 미지원
-- QoS 선언 변경: 종료 후 재시작; update/rollback 조정 미지원
-- YAML `spec.containers` / `spec.volumes` 유지; YAML `spec.pod` 중첩 불필요; 내부 Rust 접근: `model.spec.pod` 또는 `get_podspec()`
-- 탑재 플랫폼별 Navigation / ECU 어댑터 구현 필요: DDS·SOME/IP·고유 API; 지도 필요 지점 ETA의 `secondsLeft` 전달; 배분기 외부 경로 계산
-- 미래 커버리지 예측 미제공; 속도 적분 거리 추정의 초기 경로 거리 의존
-
-## 예외 처리 요구사항
-
-- 잘못된 QoSManager 설정·노드·네임스페이스·분류기·등록 거부; 등록 실패 시 워크로드 롤백
-- 실행 중 관측값 5초 초과: 마지막 검증 설정 유지 및 오류 표시
-- 용량 시각 5초 경과 또는 미래 1초 초과: 거부
-- 중복·불완전 관측, 범위 오류, 승인 다운로드 목표 초과 진행량: 거부
-- 피드백 표본: 일시정지 기준점 초기화; 배분 0.1 Mbps 미만의 효율 학습 제외; 5초 초과 공백·카운터 역행의 피드백 초기화; 최대 2배 보정 제한
-- 정차·경로 재탐색·목적지 변경·차량 신호 누락·노후화: 어댑터 유효성 처리; 별도 경로 유효성 필드 부재
-- 전용 관리 범위의 미등록 트래픽: 제한된 기본 리프 적용; 자동 Model 분류 미지원
+- [연동 및 운영 Reference](network-qos-reference_KO.md): 관측 보고 형식, 환경변수, 지원 범위와 오류 처리입니다.
+- [Simulator 사용법](../../examples/QoSNetworkSimulator/README_KR.md): 설치부터 실행과 화면 확인까지 안내합니다.

@@ -3,8 +3,9 @@ SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
 SPDX-License-Identifier: Apache-2.0
 -->
 
-> **Deadline · completion target:** bandwidth is adjusted toward a completion deadline. **Completion by the deadline is not guaranteed.**
 # Simulator configuration
+
+> **Deadline · completion target:** bandwidth is adjusted toward a completion deadline. **Completion by the deadline is not guaranteed.**
 
 [한국어 화면 안내](CONFIGURATION_KR.md)
 
@@ -104,6 +105,7 @@ reconstruction: reconstructed data is not proof of an accepted API request.
 
 - Duration: `round(borderKm / speedKmh × 3600 / playbackRate)`; 1–630 seconds; Web offers 1×/5×, backend also accepts 10×
 - CONFIG without coverage: compatibility route 5G → 4G → 5G → 4G
+- `/qos-levels.html` is a separate, explicit allocation preview with three sample Models, not the four-Model-type traffic experiment. It uses `qos-network-plan` without changing workloads or kernel settings. Build that binary using the installation guide before using the preview.
 - Services/images/install commands: [installation](INSTALL_RUN.md); product contracts: [Network QoS](../../doc/guides/network-qos.md)
 
 ## Constraints

@@ -3,8 +3,11 @@ SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
 SPDX-License-Identifier: Apache-2.0
 -->
 
-> **Deadline · 기한 목표형:** 완료 기한을 목표로 대역폭을 조정합니다. **기한내에 완료를 보장하지 않습니다.**
 # Web 전송 YAML 조회
+
+[English](YAML_VIEW.md)
+
+> **Deadline · 기한 목표형:** 완료 기한을 목표로 대역폭을 조정합니다. **기한내에 완료를 보장하지 않습니다.**
 
 - Overview에서 **API Server** 선택 후 **Internal**을 열면 오른쪽에 전송한 YAML 이름 버튼이 표시됩니다.
 - 버튼을 누르면 별도 팝업 대화상자에 YAML을 표시합니다. 닫기 버튼 또는 Esc로 닫습니다. `launch`/`terminate`, 전송 시각, `sending`/`accepted`/`failed`를 구분합니다.

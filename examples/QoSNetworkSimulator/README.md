@@ -3,8 +3,9 @@ SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
 SPDX-License-Identifier: Apache-2.0
 -->
 
-> **Deadline · completion target:** bandwidth is adjusted toward a completion deadline. **Completion by the deadline is not guaranteed.**
 # QoSNetworkSimulator
+
+> **Deadline · completion target:** bandwidth is adjusted toward a completion deadline. **Completion by the deadline is not guaranteed.**
 
 This example shows how Pullpiri shares limited network bandwidth between Models
 with different priorities and download deadlines. Its graphs use real TCP sender and
@@ -48,6 +49,9 @@ receiver throughput lower.
 2. [Screens and CONFIG](CONFIGURATION.md): Model settings, branches and graph interpretation.
 3. [Product Network QoS](../../doc/guides/network-qos.md): interfaces, allocation examples and limits.
 4. [한국어 안내](README_KR.md): Korean walkthroughs, including Deadline and submitted YAML.
+
+For focused explanations, see [Deadline Simulation](DEADLINE.md),
+[Demand-Based Allocation](QOS_DEMAND.md) and [Submitted YAML](YAML_VIEW.md).
 
 The Web listener is configured in `config/web.conf`. Stock-kernel PRIO classification
 and per-flow TBF enforce limits; no custom kernel module is needed. A zero allocation

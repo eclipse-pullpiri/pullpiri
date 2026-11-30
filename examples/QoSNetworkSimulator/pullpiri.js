@@ -39,14 +39,14 @@ class PullpiriController{
   async command(action,body={}){
     if(!['start','pause','resume','stop','reset','apply'].includes(action))throw new Error('Unknown demo command');
     if(action==='start'){
-      // Never send a 6-flow Start to the still-running legacy root manager.
+      // Check the manager protocol before sending a workload command.
       await this.request('state');
       if(this.raw?.runtime_version!=='qos-levels-v1')
-        throw new Error('QosNetworkManager migration is pending. Run the authorized native deployment before Start.');
+        throw new Error('Unsupported QosNetworkManager runtime version. Deploy compatible product and DemoControl services before Start.');
       if(body.config?.applications?.length===4&&!this.raw?.deadline_supported){
         const apps=body.config.applications;
         if(apps[3].enabled!==false||apps.slice(0,3).some(a=>a.enabled===false||a.qosLevel==='Deadline'))
-          throw new Error('Deadline deployment is pending: 관리자 권한으로 제품 서비스와 DemoControl 업데이트가 필요합니다. 임시 실행은 Deadline Deploy를 해제하고 기존 3개 앱을 모두 선택하세요.');
+          throw new Error('Deadline deployment is pending: 관리자 서비스가 요청한 Model 구성을 지원하지 않습니다. 제품 서비스와 DemoControl 호환성을 확인하세요.');
         body={...body,config:{...body.config,applications:apps.slice(0,3).map(({enabled,...app})=>app)}};
       }
       const bytes=body.totalBytes??1_150_000_000,rate=body.playbackRate??1,speed=body.speed??120;

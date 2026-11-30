@@ -21,14 +21,12 @@ class ArtifactTests(unittest.TestCase):
         environment.start()
         self.addCleanup(environment.stop)
 
-    def test_policy_is_bundled_with_native_launch_not_posted_alone(self):
+    def test_qos_launch_has_no_policy_document_or_reference(self):
         run = str(uuid.uuid4())
         artifact = artifacts.build(run, Path('/tmp'), 30, 1_000_000, 'HPC', playback_rate=10)[1]
-        artifact['qos_policy'] = artifacts.qos_policy_artifact(run, 'HPC')
         docs = list(yaml.safe_load_all(artifacts.render(artifact, 'launch')))
-        self.assertEqual([d['kind'] for d in docs], ['Policy', 'Scenario', 'Package', 'Model'])
-        self.assertEqual(docs[0]['metadata']['name'], f'qos-{run}')
-        self.assertEqual(docs[0]['spec']['procedure']['strategy'], '')
+        self.assertEqual([d['kind'] for d in docs], ['Scenario', 'Package', 'Model'])
+        self.assertNotIn('policy', docs[1]['spec'])
         self.assertEqual([d['kind'] for d in yaml.safe_load_all(artifacts.render(artifact, 'terminate'))],
                          ['Scenario', 'Package', 'Model'])
 
@@ -70,7 +68,7 @@ class ArtifactTests(unittest.TestCase):
                 stream=annotations['io.pullpiri.stream']
                 self.assertEqual(model['spec']['qos']['targetBandwidthMbps'],{'ad':7,'realtime':15,'ivi':30,'deadline':80}[stream])
                 if stream=='deadline':self.assertEqual(model['spec']['qos']['downloadTargetBytes'],500000000)
-                self.assertEqual(a['package']['spec']['policy'],f'qos-{run}')
+                self.assertNotIn('policy', a['package']['spec'])
             self.assertNotIn('io.pullpiri.qos', model['metadata']['annotations'])
             role = model['metadata']['annotations']['io.pullpiri.role']
             args = model['spec']['containers'][0]['args']
@@ -91,9 +89,6 @@ class ArtifactTests(unittest.TestCase):
             self.assertEqual(a['scenario']['spec']['action'], 'launch')
 
     def test_registered_node_and_duration_are_required(self):
-        network = artifacts.qos_policy_artifact('test', 'HPC')['spec']['networkQos']
-        self.assertEqual(network['budgetMbps'], 100)
-        self.assertEqual(network['maxMinimumMbps'], 100)
         with self.assertRaisesRegex(ValueError, 'registered'):
             artifacts.build(str(uuid.uuid4()), Path('/tmp'), 30, 1_000_000, '', playback_rate=10)
         with self.assertRaisesRegex(ValueError, 'duration'):

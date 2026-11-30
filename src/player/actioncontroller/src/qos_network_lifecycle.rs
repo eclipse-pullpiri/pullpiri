@@ -11,12 +11,10 @@ fn endpoint() -> String {
     std::env::var("PULLPIRI_QOS_ENDPOINT").unwrap_or_else(|_| "http://127.0.0.1:50093".into())
 }
 
-// Validate stored approval before launch and bypass QoS for legacy Models.
-pub async fn prepare(model: &Model, node: &str, policy_name: &str) -> common::Result<Option<ModelRegistration>> {
+// Forward Model requirements without depending on Policy storage.
+pub async fn prepare(model: &Model, node: &str) -> common::Result<Option<ModelRegistration>> {
     let Some(qos) = model.get_qos() else { return Ok(None); };
-    let network = common::qos_binding::load_network_policy(policy_name, node, qos).await?;
-    let registration = ModelRegistration { model_id:model.get_name(), node:node.into(), policy_name:policy_name.into(),
-        qos:qos.clone(), network };
+    let registration = ModelRegistration { model_id:model.get_name(), node:node.into(), qos:qos.clone() };
     registration.validate()?;
     Ok(Some(registration))
 }
@@ -45,6 +43,14 @@ mod tests {
     async fn legacy_model_does_not_require_policy_storage_or_qos_rpc() {
         let model = serde_yaml::from_str("apiVersion: v1\nkind: Model\nmetadata: {name: legacy}\nspec:\n  containers: [{name: app, image: alpine:3.21.3}]\n").unwrap();
         // Invalid identities would fail approval if the optional QoS path were entered.
-        assert!(super::prepare(&model, "invalid/node", "invalid/policy").await.unwrap().is_none());
+        assert!(super::prepare(&model, "invalid/node").await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn qos_model_prepares_without_policy_or_storage() {
+        let model = serde_yaml::from_str("apiVersion: v1\nkind: Model\nmetadata: {name: app}\nspec:\n  qos: {level: Emergency, destinationPort: 23101, targetBandwidthMbps: 7}\n  containers: [{name: app, image: alpine:3.21.3}]\n").unwrap();
+        let registration = super::prepare(&model, "HPC").await.unwrap().unwrap();
+        assert_eq!(registration.qos.target_bandwidth_mbps, Some(7));
+        assert_eq!(registration.node, "HPC");
     }
 }

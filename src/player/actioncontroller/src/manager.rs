@@ -233,10 +233,10 @@ impl ActionControllerManager {
             let model_yaml = common::kvstore::get(&format!("Model/{}", model_name)).await?;
             Some(serde_yaml::from_str::<common::spec::artifact::Model>(&model_yaml)?)
         } else { None };
-        // Validate policy before launch without changing the legacy execution path.
+        // Validate Model QoS before launch without a QoS Policy dependency.
         let registration = if action == "launch" {
             match qos_model.as_ref() {
-                Some(model) => crate::qos_network_lifecycle::prepare(model, &model_node, policy_name).await?,
+                Some(model) => crate::qos_network_lifecycle::prepare(model, &model_node).await?,
                 None => None,
             }
         } else { None };

@@ -85,7 +85,7 @@ QoS 등록, NodeAgent namespace 지원, artifact API는 기존 플랫폼 절차�
 | `PULLPIRI_QOS_NODE` | `/etc/pullpiri/settings.yaml`의 host.name |
 | `PULLPIRI_QOS_NAMESPACES` | `ppq-managed-input` |
 | `PULLPIRI_QOS_CAPACITY_FILE` | `/observations/capacity.json` |
-| `ROCKSDB_SERVICE_URL` | 기존 플랫폼 RocksDB 서비스 주소 |
+| `PULLPIRI_QOS_CONFIG` | `/etc/pullpiri/qos-network.json` (read-only container mount) |
 | `/run/netns` bind mount | 승인된 namespace 진입 |
 | `/etc/pullpiri/settings.yaml:ro` | 기존 노드/플랫폼 설정 |
 | `/run/pullpiri-qos/network:/observations:ro` | 무선 용량 관측 경로 |
@@ -93,6 +93,15 @@ QoS 등록, NodeAgent namespace 지원, artifact API는 기존 플랫폼 절차�
 오류를 피하려고 무조건 privileged 권한을 추가하지 마세요.
 현재 호스트는 정지한 기존 컨테이너에 실행 바이너리를 갱신한 상태입니다.
 이전 이미지로 컨테이너를 재생성하면 변경이 사라지므로 재생성 시 위 새 이미지를 사용하세요.
+
+QoSManager 설정 파일은 Policy가 아닙니다. 아래 예제 파일을 호스트에 설치하고, QoSManager 컨테이너에 읽기 전용 마운트한 뒤 `PULLPIRI_QOS_CONFIG=/etc/pullpiri/qos-network.json`을 설정하세요. 기존 컨테이너 실행 명령에 이 환경변수와 마운트를 추가해야 합니다. Model의 앱별 QoS 값은 변경하지 않습니다.
+
+```bash
+sudo install -m 644 "$SIM/config/qos-network.json" /etc/pullpiri/qos-network.json
+# Container options:
+# -e PULLPIRI_QOS_CONFIG=/etc/pullpiri/qos-network.json
+# -v /etc/pullpiri/qos-network.json:/etc/pullpiri/qos-network.json:ro
+```
 
 ## 4. 독립 실험 네트워크 준비
 

@@ -12,10 +12,6 @@ impl Artifact for Policy {
 }
 
 impl Policy {
-    // Allow the executor to validate the stored network policy.
-    pub fn get_network_qos(&self) -> Option<&crate::qos_binding::NetworkQosPolicy> {
-        self.spec.networkQos.as_ref()
-    }
     pub fn get_placement(&self) -> &Placement {
         &self.spec.placement
     }
@@ -27,9 +23,6 @@ impl Policy {
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq)]
 pub struct PolicySpec {
-    // Preserve legacy Policy serialization when network QoS is absent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub networkQos: Option<crate::qos_binding::NetworkQosPolicy>,
     pub placement: Placement,
     pub procedure: Procedure,
 }
@@ -132,7 +125,6 @@ mod tests {
                 annotations: None,
             },
             spec: PolicySpec {
-                networkQos: None, // Keep existing placement-policy fixtures free of network QoS.
                 placement: Placement {
                     availableNodes: vec!["HPC".to_string(), "cloud".to_string()],
                 },

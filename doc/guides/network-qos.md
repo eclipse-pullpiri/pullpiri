@@ -8,14 +8,14 @@ SPDX-License-Identifier: Apache-2.0
 
 ## System architecture / data flow
 
-- Model / Package / stored Policy → ActionController approval → workload launch → `RegisterModel` → node-local QoS Manager
+- Model / Package → ActionController QoS validation → workload launch → `RegisterModel` → node-local QoS Manager
 - Application observations → `ReportObservations` → required-rate calculation → allocation → Linux PRIO / per-flow TBF / destination-port filters
 - Termination → `RemoveModel` → flow removal; final registration removal → root cleanup
 - External responsibilities: existing network topology, offered-load/progress reporting, optional capacity provider
 
 ## Interface specification
 
-### Model / Policy
+### Model / QoSManager
 
 ```yaml
 apiVersion: v1
@@ -29,29 +29,16 @@ spec:
     downloadTargetBytes: 500000000
   containers:
     - {name: app, image: example.org/map-downloader:1}
----
-apiVersion: v1
-kind: Policy
-metadata: {name: vehicle-network}
-spec:
-  placement:
-    availableNodes: [HPC]
-  procedure:
-    type: network-qos
-    strategy: ""
-    trigger: {resourceThreshold: null, deadlineMissThreshold: null}
-  networkQos:
-    namespace: vehicle-input
-    ingressInterface: in0
-    egressInterface: out0
-    budgetMbps: 100
-    maxMinimumMbps: 100
 ```
 
-- Example image: application-supplied image; Package responsibility: stored Policy and target-node selection
-- `procedure.strategy: ""`: required field with an empty string; no strategy selection in network-QoS execution; omission/null invalid for the shared string schema
-- Actual controls: Model `qos.level` for ordering, demand/progress for requested rates, Policy `networkQos` for approved scope and budget; no algorithm change from renaming the strategy string alone
-- Separate PolicyManager fault path: `stop` support in the deadline-miss handler; empty strategy unsupported for fault actions; existing placement-policy service independent of QoS image packaging
+- Model `spec.qos` supplies application requirements; no QoS Policy document, Package policy reference or storage key is created.
+- Existing PolicyManager placement and fault handling remain unchanged.
+- QoSManager loads and validates operator-owned network configuration from `PULLPIRI_QOS_CONFIG` at startup. RPC callers cannot override it.
+
+```json
+{"namespace":"ppq-managed-input","egressInterface":"out0","budgetMbps":100}
+```
+
 - `minBandwidthMbps`: optional within-level reservation, default 0; lower-level minima without preemption of higher-level demand
 - `targetBandwidthMbps`: optional approved demand ceiling; unknown demand without a ceiling: saturated demand
 - Explicit `None`: lowest managed level; omitted `spec.qos`: registration bypass
@@ -102,14 +89,14 @@ spec:
 - Default loopback endpoint: `127.0.0.1:50093`; lifecycle owner: ActionController; reporting CLI: `qos-network-client --report-observations` via stdin
 - `PULLPIRI_QOS_LISTEN` / `PULLPIRI_QOS_ENDPOINT`: service bind / client destination
 - `PULLPIRI_QOS_NODE` / `PULLPIRI_QOS_NAMESPACES`: node identity / approved namespaces
-- `PULLPIRI_QOS_CAPACITY_FILE`: optional `capacityMbps`, `observedUnixMs`; absent file configuration: Policy budget
+- `PULLPIRI_QOS_CAPACITY_FILE`: optional `capacityMbps`, `observedUnixMs`; absent file configuration: QoSManager budget
 - `PULLPIRI_NAMESPACE_ALLOWLIST`: separate NodeAgent namespace approval
 
 ## Constraints
 
 - One approved scope, at most 15 distinct IPv4 TCP destination-port flows per executor
-- Existing namespace/interfaces and stored-Policy services required; shaping on egress interface only
-- Capacity capped by Policy budget; kernel planning minimum 1 Mbps
+- Existing namespace/interfaces and QoSManager configuration required; shaping on egress interface only
+- Capacity capped by QoSManager budget; kernel planning minimum 1 Mbps
 - Zero payload allocation: 1,000 bytes/s maintenance floor per flow, not strict zero; default leaf: 1 kbit/s; all kernel rates within budget
 - No throughput, completion-time, immediate TCP recovery or safety-certification guarantee
 - No persistent registration replay, authenticated remote reporting or application-level reporting ACL
@@ -120,7 +107,7 @@ spec:
 
 ## Exception handling requirements
 
-- Invalid Policy, node, namespace, classifier or registration: rejection; registration failure: workload rollback
+- Invalid manager configuration, node, namespace, classifier or registration: rejection; registration failure: workload rollback
 - Running observations older than 5 seconds: last verified settings retained, error exposure
 - Capacity timestamp older than 5 seconds or over 1 second in future: rejection
 - Duplicate/incomplete observations, invalid values or progress exceeding approved download target: rejection

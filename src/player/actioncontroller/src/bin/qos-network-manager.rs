@@ -2,8 +2,8 @@
 * SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
 * SPDX-License-Identifier: Apache-2.0
 */
-//! Apply ActionController-approved registrations to the node-local kernel.
-use common::qos_binding::ModelRegistration;
+//! Apply Model requirements using QoSManager-owned network configuration.
+use common::qos_binding::{ModelRegistration as ModelRequirements, identifier};
 use common::qos_levels::{allocate, BandwidthRequest, QosLevel, PACKET_OVERHEAD_ALLOWANCE};
 use common::qosnetwork::{qos_network_connection_server::{QosNetworkConnection, QosNetworkConnectionServer}, ModelRegistration as RpcRegistration, ModelRemoval, StateRequest, QosState, DemandReport};
 use serde_json::{json, Value};
@@ -13,6 +13,42 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use tonic::{Request, Response, Status};
 use common::qos_observation::{ObservationBatch, DeliveryFeedback, reconcile_with_feedback};
+
+// Operator-owned configuration, loaded once by QoSManager; never accepted from an RPC caller.
+#[derive(Clone, Debug, serde::Deserialize, PartialEq)]
+#[serde(rename_all="camelCase", deny_unknown_fields)]
+struct NetworkConfig {
+    namespace: String,
+    egress_interface: String,
+    budget_mbps: u32,
+}
+impl NetworkConfig {
+    fn validate(&self) -> Result<(), String> {
+        if !identifier(&self.namespace) || !identifier(&self.egress_interface) || !(1..=10000).contains(&self.budget_mbps) {
+            return Err("Invalid QoSManager network configuration".into());
+        }
+        Ok(())
+    }
+}
+#[derive(Clone, Debug, PartialEq)]
+struct ModelRegistration {
+    requirements: ModelRequirements,
+    network: NetworkConfig,
+}
+impl std::ops::Deref for ModelRegistration {
+    type Target = ModelRequirements;
+    fn deref(&self) -> &Self::Target { &self.requirements }
+}
+impl ModelRegistration {
+    fn validate(&self) -> Result<(), String> {
+        self.requirements.validate()?;
+        self.network.validate()?;
+        if self.qos.min_bandwidth_mbps > self.network.budget_mbps {
+            return Err("Model minimum exceeds QoSManager budget".into());
+        }
+        Ok(())
+    }
+}
 
 // Keep registration, demand, and previous measurements in one synchronized state.
 #[derive(Default)]
@@ -53,7 +89,7 @@ fn requests(registrations: &BTreeMap<String, ModelRegistration>, demands: &BTree
             (cap, demand) => cap.or(demand),
         }}).collect()
 }
-// Use operator-provided capacity capped by the approved budget, not simulator internals.
+// Use operator-provided capacity capped by the manager budget, not simulator internals.
 fn capacity_budget(r: &ModelRegistration) -> Result<u32, String> {
     let Ok(path) = std::env::var("PULLPIRI_QOS_CAPACITY_FILE") else {return Ok(r.network.budget_mbps);};
     let raw = std::fs::read_to_string(path).map_err(|e|e.to_string())?;
@@ -166,7 +202,7 @@ fn verify_classifiers(text: &str, ports: &[u16]) -> Result<(), String> {
 fn apply(registrations: &BTreeMap<String, ModelRegistration>, demands: &BTreeMap<String, f64>, observation: Option<&(ObservationBatch, Instant)>, slots: &BTreeMap<String, usize>, feedback: &BTreeMap<String, DeliveryFeedback>) -> Result<Value, String> {
     let Some(first) = registrations.values().next() else { return Ok(json!({"allocations":[]})); };
     let mut trace = common::runtime_trace::Call::new("QosNetworkManager", "Kernel", "ApplyNetworkClasses");
-    if registrations.values().any(|r| r.network != first.network) { return Err("This node service currently accepts one shared network policy scope".into()); }
+    if registrations.values().any(|r| r.network != first.network) { return Err("This node service currently accepts one manager network scope".into()); }
     // Limit registrations until multi-interface ownership is supported.
     if registrations.len() > 15 { return Err("QoS network scope supports at most 15 flows".into()); }
     let mut ports = std::collections::BTreeSet::new();
@@ -331,7 +367,7 @@ impl Manager {
         Ok(())
     }
 }
-struct Service(Arc<Mutex<Manager>>); // Serialize RPC changes and measurements with the same state lock.
+struct Service(Arc<Mutex<Manager>>, NetworkConfig); // Own configuration separately from caller requirements.
 // Accept loopback callers only until authenticated remote transport is implemented.
 fn permit<T>(r:&Request<T>)->Result<(),Status> {
     if !r.remote_addr().is_some_and(|a| a.ip().is_loopback()) {return Err(Status::permission_denied("Node-local loopback QoS API only"));}
@@ -342,18 +378,32 @@ fn permit<T>(r:&Request<T>)->Result<(),Status> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn fixture(name: &str, level: &str, minimum: u32, port: u16) -> ModelRegistration {
+        ModelRegistration {
+            requirements: serde_json::from_value(json!({"modelId":name,"node":"HPC",
+                "qos":{"level":level,"minBandwidthMbps":minimum,"destinationPort":port}})).unwrap(),
+            network: NetworkConfig {namespace:"test".into(),egress_interface:"out0".into(),budget_mbps:100},
+        }
+    }
+    #[test]
+    fn manager_validates_own_scope_and_budget() {
+        let mut r=fixture("app","Emergency",101,23101);
+        assert!(r.validate().is_err());
+        r.requirements.qos.min_bandwidth_mbps=0;
+        assert!(r.validate().is_ok());
+        r.network.egress_interface="bad/interface".into();
+        assert!(r.validate().is_err());
+    }
     #[test]
     fn reported_demand_is_not_replaced_by_shaped_throughput_or_guesses() {
-        let r: ModelRegistration=serde_json::from_value(json!({"modelId":"location","node":"HPC","policyName":"demo",
-            "qos":{"level":"Emergency","destinationPort":23101},
-            "network":{"namespace":"test","ingressInterface":"in0","egressInterface":"out0","budgetMbps":100,"maxMinimumMbps":20}})).unwrap();
+        let r = fixture("location", "Emergency", 0, 23101);
         let mut registrations=BTreeMap::from([("location".to_string(),r)]);
         assert_eq!(requests(&registrations,&BTreeMap::new())[0].demand_mbps,None);
         let demands=BTreeMap::from([("location".to_string(),10.0)]);
         assert_eq!(requests(&registrations,&demands)[0].demand_mbps,Some(10.0));
         assert_eq!(allocate(8,&requests(&registrations,&demands)).unwrap().allocations[0].allocated_mbps,8.0);
         assert_eq!(allocate(35,&requests(&registrations,&demands)).unwrap().allocations[0].allocated_mbps,10.0);
-        registrations.get_mut("location").unwrap().qos.target_bandwidth_mbps=Some(5);
+        registrations.get_mut("location").unwrap().requirements.qos.target_bandwidth_mbps=Some(5);
         assert_eq!(requests(&registrations,&demands)[0].demand_mbps,Some(5.0));
     }
     #[test]
@@ -427,9 +477,8 @@ mod tests {
     fn receiver_targets_follow_capacity_and_minimum_priority() {
         let registrations: BTreeMap<String, ModelRegistration> = [("location", "Emergency", 3, 23101),
             ("videophone", "Realtime", 5, 23103), ("ivi", "BestEffort", 0, 23102)].into_iter().map(|(name, level, minimum, port)| {
-            let r: ModelRegistration = serde_json::from_value(json!({"modelId":name,"node":"HPC","policyName":"demo",
-                "qos":{"level":level,"minBandwidthMbps":minimum,"destinationPort":port,"targetBandwidthMbps":if minimum>0 {minimum} else {30}},
-                "network":{"namespace":"test","ingressInterface":"in0","egressInterface":"out0","budgetMbps":100,"maxMinimumMbps":5}})).unwrap();
+            let mut r = fixture(name, level, minimum, port);
+            r.requirements.qos.target_bandwidth_mbps=Some(if minimum>0 {minimum} else {30});
             (name.to_string(), r)
         }).collect();
         for (budget, expected) in [(100, [3.0, 5.0, 30.0]), (38, [3.0, 5.0, 30.0]), (10, [3.0, 5.0, 2.0]), (5, [3.0, 2.0, 0.0])] {
@@ -441,7 +490,7 @@ mod tests {
     }
 
 }
-// Validate RPC inputs and stored policy at the execution boundary.
+// Validate RPC inputs and manager configuration at the execution boundary.
 #[tonic::async_trait]
 impl QosNetworkConnection for Service {
     // Validate a complete batch and commit it only after successful application.
@@ -500,16 +549,14 @@ impl QosNetworkConnection for Service {
         }
         Ok(Response::new(QosState{json:s.snapshot.to_string()}))
     }
-    // Validate registrations against the authoritative stored Policy.
+    // Validate Model requirements using the manager's own network configuration.
     async fn register_model(&self,r:Request<RpcRegistration>)->Result<Response<QosState>,Status> {
         permit(&r)?;
-        let registration:ModelRegistration=serde_json::from_str(&r.into_inner().registration_json).map_err(|e|Status::invalid_argument(format!("{e}")))?;
+        let requirements:ModelRequirements=serde_json::from_str(&r.into_inner().registration_json).map_err(|e|Status::invalid_argument(format!("{e}")))?;
+        let registration=ModelRegistration {requirements, network:self.1.clone()};
         registration.validate().map_err(Status::invalid_argument)?;
-        // Do not trust caller-supplied approval, even over loopback.
-        let network = common::qos_binding::load_network_policy(
-            &registration.policy_name, &registration.node, &registration.qos).await
-            .map_err(|e|Status::failed_precondition(e.to_string()))?;
-        if network!=registration.network {return Err(Status::permission_denied("Stored network scope differs from registration"));}
+        let node=std::env::var("PULLPIRI_QOS_NODE").map_err(|_|Status::failed_precondition("Missing QoS node identity"))?;
+        if registration.node!=node {return Err(Status::permission_denied("Registration targets a different node"));}
         let mut s=self.0.lock().map_err(|_|Status::internal("QoS lock poisoned"))?;
         if let Err(e)=s.register(registration) {s.snapshot["error"]=json!(e);return Err(Status::failed_precondition(e));}
         Ok(Response::new(QosState{json:s.snapshot.to_string()}))
@@ -533,6 +580,12 @@ impl QosNetworkConnection for Service {
 async fn main()->Result<(),Box<dyn std::error::Error>> {
     let addr:std::net::SocketAddr=std::env::var("PULLPIRI_QOS_LISTEN").unwrap_or_else(|_|"127.0.0.1:50093".into()).parse()?;
     if !addr.ip().is_loopback() {return Err("Only loopback binding supported until authenticated HPC transport is implemented".into());}
+    let path=std::env::var("PULLPIRI_QOS_CONFIG")?;
+    let network:NetworkConfig=serde_json::from_str(&std::fs::read_to_string(path)?)?;
+    network.validate()?;
+    let allowed=std::env::var("PULLPIRI_QOS_NAMESPACES")?;
+    if !allowed.split(',').any(|n|n==network.namespace) {return Err("QoS namespace is not authorized".into());}
+    if !identifier(&std::env::var("PULLPIRI_QOS_NODE")?) {return Err("Invalid QoS node identity".into());}
     let manager=Arc::new(Mutex::new(Manager{snapshot:json!({"source":"pullpiri-qos-network-manager","policy":null,"flows":[],"error":null}),..Manager::default()}));
     let worker=Arc::clone(&manager);
     std::thread::spawn(move||loop {
@@ -540,6 +593,6 @@ async fn main()->Result<(),Box<dyn std::error::Error>> {
         // Clear verification flags after failures or expired observations.
         if let Ok(mut s)=worker.lock() {if let Err(e)=s.tick(){s.previous=None;s.snapshot["flows"]=json!([]);s.snapshot["error"]=json!(e);s.snapshot["policy"]["verified"]=json!(false);s.snapshot["policy"]["settingsVerified"]=json!(false);}}
     });
-    tonic::transport::Server::builder().add_service(QosNetworkConnectionServer::new(Service(manager))).serve(addr).await?;
+    tonic::transport::Server::builder().add_service(QosNetworkConnectionServer::new(Service(manager, network))).serve(addr).await?;
     Ok(())
 }

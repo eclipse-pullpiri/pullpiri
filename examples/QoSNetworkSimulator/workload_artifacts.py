@@ -51,7 +51,6 @@ def build(run, directory, seconds, total, node, capacity=100, playback_rate=1, c
         scenario['spec']['target'] = name
         package['spec']['models'][0].update({'name': name, 'node': node})
         if branch == 'managed' and role == 'receive':
-            package['spec']['policy'] = f'qos-{run}'
             level = applications[stream]['qosLevel']
             port = demo_config.PORTS[stream]
             model['spec']['qos'] = {'level':level,'destinationPort':port}
@@ -102,20 +101,10 @@ def build(run, directory, seconds, total, node, capacity=100, playback_rate=1, c
     return artifacts
 
 
-def qos_policy_artifact(run, node, budget=100):
-    return {'apiVersion':'v1','kind':'Policy','metadata':{'name':f'qos-{run}'},
-        'spec':{'placement':{'availableNodes':[node]},
-            'procedure':{'type':'network-qos','strategy':'','trigger':{'resourceThreshold':None,'deadlineMissThreshold':None}},
-            'networkQos':{'namespace':'ppq-managed-input','ingressInterface':'in0','egressInterface':'out0',
-                'budgetMbps':budget,'maxMinimumMbps':100}}}
-
-
 def render(artifact, action):
     scenario = copy.deepcopy(artifact['scenario'])
     scenario['spec']['action'] = action
     documents = [scenario, artifact['package'], artifact['model']]
-    if action == 'launch' and artifact.get('qos_policy'):
-        documents.insert(0, artifact['qos_policy'])
     return yaml.safe_dump_all(documents, sort_keys=False)
 
 

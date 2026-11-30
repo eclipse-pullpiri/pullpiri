@@ -8,14 +8,14 @@ SPDX-License-Identifier: Apache-2.0
 
 ## 시스템 아키텍처의 데이터 흐름
 
-- Model / Package / 저장된 Policy → ActionController 승인 → 워크로드 시작 → `RegisterModel` → 노드 로컬 QoS Manager
+- Model / Package → ActionController QoS 검증 → 워크로드 시작 → `RegisterModel` → 노드 로컬 QoS Manager
 - 앱 관측값 → `ReportObservations` → 필요 속도 계산 → 대역폭 배분 → Linux PRIO / 흐름별 TBF / 목적지 포트 필터
 - 종료 → `RemoveModel` → 해당 흐름 제거; 마지막 등록 해제 → 루트 큐 정리
 - 외부 책임: 기존 네트워크 토폴로지, 원본 수요·진행량 보고기, 선택적 용량 정보 제공자
 
 ## 인터페이스 명세
 
-### Model / Policy
+### Model / QoSManager
 
 ```yaml
 apiVersion: v1
@@ -29,29 +29,16 @@ spec:
     downloadTargetBytes: 500000000
   containers:
     - {name: app, image: example.org/map-downloader:1}
----
-apiVersion: v1
-kind: Policy
-metadata: {name: vehicle-network}
-spec:
-  placement:
-    availableNodes: [HPC]
-  procedure:
-    type: network-qos
-    strategy: ""
-    trigger: {resourceThreshold: null, deadlineMissThreshold: null}
-  networkQos:
-    namespace: vehicle-input
-    ingressInterface: in0
-    egressInterface: out0
-    budgetMbps: 100
-    maxMinimumMbps: 100
 ```
 
-- 예제 이미지: 앱 측 제공 대상; Package 책임: 저장된 Policy 및 대상 노드 선택
-- `procedure.strategy: ""`: 필수 필드의 빈 문자열 지정; 네트워크 QoS 실행의 전략 선택 없음; 공통 문자열 스키마의 필드 생략·null 불가
-- 실제 제어 항목: Model `qos.level`의 배분 순서, 수요·진행량의 요청 속도, Policy `networkQos`의 승인 범위·예산; strategy 문자열만 변경해도 배분 방식 변경 없음
-- 별도 PolicyManager 장애 처리 경로: deadline-miss 처리기의 `stop` 지원; 빈 strategy의 장애 조치 사용 불가; 기존 배치 승인 서비스와 QoS 이미지 패키징의 독립성
+- 앱 QoS 요구사항은 Model `spec.qos`에서 전달하며, QoS용 Policy 문서·Package policy 참조·저장소 Key는 생성하지 않습니다.
+- 기존 PolicyManager 배치 승인과 장애 처리 기능은 변경하지 않습니다.
+- QoSManager는 `PULLPIRI_QOS_CONFIG`가 가리키는 운영자 관리 JSON에서 네트워크 제어 설정을 시작 시 읽고 검증합니다. 호출자는 이 설정을 덮어쓸 수 없습니다.
+
+```json
+{"namespace":"ppq-managed-input","egressInterface":"out0","budgetMbps":100}
+```
+
 - `minBandwidthMbps`: 선택적 등급 내 예약량, 기본 0; 하위 등급 최소량의 상위 수요 선점 불가
 - `targetBandwidthMbps`: 선택적 승인 수요 상한; 수요·상한 모두 미지정 시 포화 수요 취급
 - 명시적 `None`: 최하위 관리 등급; `spec.qos` 생략: 등록 우회
@@ -102,14 +89,14 @@ spec:
 - 기본 루프백 주소: `127.0.0.1:50093`; 등록·제거 주체: ActionController; 보고 CLI: stdin 기반 `qos-network-client --report-observations`
 - `PULLPIRI_QOS_LISTEN` / `PULLPIRI_QOS_ENDPOINT`: 서비스 수신 주소 / 클라이언트 목적지
 - `PULLPIRI_QOS_NODE` / `PULLPIRI_QOS_NAMESPACES`: 노드 식별자 / 승인 네임스페이스
-- `PULLPIRI_QOS_CAPACITY_FILE`: 선택적 `capacityMbps`, `observedUnixMs`; 파일 설정 생략 시 Policy 예산 사용
+- `PULLPIRI_QOS_CAPACITY_FILE`: 선택적 `capacityMbps`, `observedUnixMs`; 파일 설정 생략 시 QoSManager 예산 사용
 - `PULLPIRI_NAMESPACE_ALLOWLIST`: 별도 NodeAgent 네임스페이스 승인
 
 ## 제약 사항
 
 - 실행기당 승인 범위 1개, 서로 다른 IPv4 TCP 목적지 포트 흐름 최대 15개
-- 기존 네임스페이스·인터페이스 및 저장된 Policy 서비스 필수; egress 인터페이스만 제한
-- Policy 예산 이하 용량 제한; 커널 계획 최소 용량 1 Mbps
+- 기존 네임스페이스·인터페이스 및 QoSManager 설정 필수; egress 인터페이스만 제한
+- QoSManager 예산 이하 용량 제한; 커널 계획 최소 용량 1 Mbps
 - 페이로드 0 배분: 흐름별 1,000 bytes/s 유지 하한; 엄격한 0 아님; 기본 리프 1 kbit/s; 커널 속도 합계의 예산 준수
 - 처리량·기한 내 완료·즉시 TCP 복구·안전 인증 보장 없음
 - 영속 등록 복구·인증된 원격 보고·앱 단위 보고 ACL 미지원
@@ -120,7 +107,7 @@ spec:
 
 ## 예외 처리 요구사항
 
-- 잘못된 Policy·노드·네임스페이스·분류기·등록 거부; 등록 실패 시 워크로드 롤백
+- 잘못된 QoSManager 설정·노드·네임스페이스·분류기·등록 거부; 등록 실패 시 워크로드 롤백
 - 실행 중 관측값 5초 초과: 마지막 검증 설정 유지 및 오류 표시
 - 용량 시각 5초 경과 또는 미래 1초 초과: 거부
 - 중복·불완전 관측, 범위 오류, 승인 다운로드 목표 초과 진행량: 거부

@@ -210,13 +210,6 @@ def start(run, directory, seconds, total, capacity=100, playback_rate=1, before_
     manifest = directory / (run + '.artifacts.json')
     manifest.write_text(json.dumps(artifacts))
     try:
-        policy = workload_artifacts.qos_policy_artifact(run, os.environ.get('PULLPIRI_WORKLOAD_NODE', ''))
-        # Existing artifact API requires Scenario + Package, even for Policy.
-        # Register the policy with its first managed consumer. Original
-        # requests remain free of managed-only policy documents.
-        first_managed = next(a for a in artifacts if a['package']['spec'].get('policy') == policy['metadata']['name'])
-        first_managed['qos_policy'] = policy
-        manifest.write_text(json.dumps(artifacts))
         gate.touch()
         overall_deadline = time.monotonic() + 120
         steps = []

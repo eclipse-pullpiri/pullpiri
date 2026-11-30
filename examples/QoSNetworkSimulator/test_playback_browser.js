@@ -29,7 +29,7 @@ async function main(){
       model.command(action,body);
     }
     const s=model.state();
-    return {ok:true,json:async()=>({source:'external-tcp-demo',runtime_version:'qos-levels-v1',run_id:s.status==='idle'?null:s.runId,
+    return {ok:true,json:async()=>({source:'external-tcp-demo',runtime_version:'qos-levels-v1',deadline_supported:true,run_id:s.status==='idle'?null:s.runId,
       status:s.status,time:s.managed.time,total_bytes:1_150_000_000,
       duration_seconds:300/playbackRate,playback_rate:playbackRate,
       qos:{phase:s.managed.reconcilePhase,override_active:s.managed.iviOverride},
@@ -86,7 +86,8 @@ async function main(){
     await page.locator('#reset').click();
     await page.waitForFunction(()=>backendState?.status==='idle'&&!backendState.network.error&&!backendCommand.busy);
     assert.equal(await page.locator('#start').isEnabled(),true);
-    for(const rate of [5,10]){
+    assert.deepEqual(await page.locator('#rate option').evaluateAll(options=>options.map(option=>option.value)),['1','5']);
+    for(const rate of [5]){
       assert.equal(await page.locator('#rate').isEnabled(),true);
       await page.selectOption('#rate',String(rate));
       await page.locator('#start').click();
@@ -103,7 +104,7 @@ async function main(){
     }
     assert.ok(calls.includes('pause')&&calls.includes('resume'));
     assert.deepEqual(errors,[]);
-    console.log('PASS: Start/Pause/Resume/finish/Reset, RPC recovery; 5x/10x selector forwarding, run locking and reload persistence (fixture, not live Pods)');
+    console.log('PASS: Start/Pause/Resume/finish/Reset, RPC recovery; only 1x/5x options, selector forwarding, run locking and reload persistence (fixture, not live Pods)');
   }finally{
     if(browser)await browser.close();
     server.closeAllConnections();

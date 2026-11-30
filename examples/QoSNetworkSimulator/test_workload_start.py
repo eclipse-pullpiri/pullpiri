@@ -40,9 +40,9 @@ class StartupTests(unittest.TestCase):
                     self.assertNotIn('Policy', [d['kind'] for d in docs])
                     self.assertNotIn('policy', artifact['package']['spec'])
                     self.assertNotIn('qos', artifact['model']['spec'])
-                if branch == 'managed' and role == 'receive' and stream == ('deadline' if deadline_only else 'ad'):
-                    self.assertEqual(docs[0]['kind'], 'Policy')
-                    self.assertEqual(docs[0]['metadata']['name'], f'qos-{run}')
+                self.assertEqual([d['kind'] for d in docs], ['Scenario', 'Package', 'Model'])
+                self.assertNotIn('policy', artifact['package']['spec'])
+                self.assertNotIn('qos_policy', artifact)
                 self.assertTrue((directory / (run + '.start-gate')).exists())
                 launched.append(artifact);order.append(('submit', len(launched)))
                 value = {'run_id': run, 'ready': True, 'connected': role == 'send',

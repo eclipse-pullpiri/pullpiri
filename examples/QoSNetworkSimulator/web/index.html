@@ -125,7 +125,7 @@ displayed by the client rather than hidden with synthetic telemetry.
 <label hidden for="speed"><input id="speed" type="number" min="10" max="150" value="120"></label>
 <label class="map-size-control" for="mapSize">MAP size <input id="mapSize" type="number" min="1" max="1000000" step="1" value="1150"> <span>MB (10⁶ bytes)</span></label>
 <div class="run-actions" role="group" aria-label="Playback actions"><button id="start" class="primary">Start</button><button id="pause">Pause</button><button id="reset">Reset</button></div>
-<label class="playback-control" for="rate">Playback <select id="rate"><option value="1">1× · 5 min</option><option value="5">5× · 1 min</option><option value="10">10× · 30 sec</option></select></label><small>Playback shortens time only. Entered MAP MB is the actual target for both branches.</small>
+<label class="playback-control" for="rate">Playback <select id="rate"><option value="1">1× · 5 min</option><option value="5">5× · 1 min</option></select></label><small>Playback shortens time only. Entered MAP MB is the actual target for both branches.</small>
 <small id="transportNote">TCP test payload bytes model MAP download progress; this is not a real MAP content/file-integrity service. TCP packet loss/retransmissions and delivered payload goodput are different measurements.</small>
 </div>
 </main><script>const $ = id => document.getElementById(id);</script><script src="simulation.js"></script><script src="trace.js"></script><script src="trace_activity.js"></script><script src="engineering.js"></script><script>window.BACKEND_MODE=true;</script><script src="app.js"></script><script src="config.js"></script><script src="backend.js"></script></body></html>

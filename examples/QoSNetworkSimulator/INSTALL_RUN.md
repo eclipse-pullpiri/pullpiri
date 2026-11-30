@@ -86,7 +86,7 @@ security configuration, loopback RPC connectivity, environment and mounts:
 | `PULLPIRI_QOS_NODE` | `/etc/pullpiri/settings.yaml` host.name |
 | `PULLPIRI_QOS_NAMESPACES` | `ppq-managed-input` |
 | `PULLPIRI_QOS_CAPACITY_FILE` | `/observations/capacity.json` |
-| `ROCKSDB_SERVICE_URL` | Existing platform RocksDB service URL |
+| `PULLPIRI_QOS_CONFIG` | `/etc/pullpiri/qos-network.json` (read-only container mount) |
 | `/run/netns` bind mount | Authorized namespace access |
 | `/etc/pullpiri/settings.yaml:ro` | Node identity and platform settings |
 | `/run/pullpiri-qos/network:/observations:ro` | Capacity observation directory |
@@ -94,6 +94,15 @@ security configuration, loopback RPC connectivity, environment and mounts:
 Do not grant extra privileges just to bypass errors. On the current host the
 executor binary was updated in its stopped container. Recreating that container
 from an old image loses the update; use the new image when recreating it.
+
+The QoSManager configuration is not a Policy resource. Install this example on the host, mount it read-only in the manager container, and set `PULLPIRI_QOS_CONFIG=/etc/pullpiri/qos-network.json`. Add the environment variable and mount to the existing container definition. Application QoS values remain in Model YAML.
+
+```bash
+sudo install -m 644 "$SIM/config/qos-network.json" /etc/pullpiri/qos-network.json
+# Container options:
+# -e PULLPIRI_QOS_CONFIG=/etc/pullpiri/qos-network.json
+# -v /etc/pullpiri/qos-network.json:/etc/pullpiri/qos-network.json:ro
+```
 
 ## 4. Prepare the isolated lab network
 

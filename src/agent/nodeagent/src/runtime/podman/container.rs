@@ -33,6 +33,20 @@ const CDI_NVIDIA_PATH: &str = "/etc/cdi/nvidia.yaml";
 // Maximum number of GPUs to detect (0-15, total 16 GPUs)
 const MAX_GPU_INDEX: u32 = 15;
 
+// Restrict namespace access to the operator allowlist.
+fn validate_network_namespace(annotations: &std::collections::HashMap<String, String>, host_network: bool)
+    -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    if let Some(namespace) = annotations.get("io.pullpiri.network-namespace") {
+        let allowed = std::env::var("PULLPIRI_NAMESPACE_ALLOWLIST").unwrap_or_default();
+        if host_network || namespace.is_empty() || namespace.len() > 64
+            || !namespace.bytes().all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b))
+            || !allowed.split(',').any(|n| n == namespace) {
+            return Err("Network namespace is outside the configured runtime allowlist".into());
+        }
+    }
+    Ok(())
+}
+
 // NVIDIA environment variable keys
 const NVIDIA_VISIBLE_DEVICES: &str = "NVIDIA_VISIBLE_DEVICES";
 const NVIDIA_DRIVER_CAPABILITIES: &str = "NVIDIA_DRIVER_CAPABILITIES";
@@ -164,6 +178,10 @@ fn build_host_config(
     // Network configuration
     if host_network {
         host_config.insert("NetworkMode".to_string(), json!("host"));
+    }
+    // Pass the approved namespace to Podman.
+    if let Some(namespace) = annotations.get("io.pullpiri.network-namespace") {
+        host_config.insert("NetworkMode".to_string(), json!(format!("ns:/run/netns/{namespace}")));
     }
 
     if host_pid {
@@ -923,6 +941,7 @@ pub async fn start(
 ) -> Result<Vec<String>, Box<dyn std::error::Error + Send + Sync>> {
     let (pod_name, spec, annotations) = parse_pod(pod_yaml)?;
     let host_network = spec["hostNetwork"].as_bool().unwrap_or(false);
+    validate_network_namespace(&annotations, host_network)?; // Validate before creating any workload containers.
     let host_pid = spec["hostPID"].as_bool().unwrap_or(false);
     let host_ipc = spec["hostIPC"].as_bool().unwrap_or(false);
 
@@ -1051,6 +1070,22 @@ pub async fn pull_image(image_name: &str) -> Result<(), Box<dyn std::error::Erro
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    // Test namespace selection, host-network conflicts, and traversal rejection.
+    fn namespace_scope_is_validated() {
+        let container = serde_json::json!({"securityContext":{},
+            "volumeMounts":[{"name":"runtime","mountPath":"/usr"}]});
+        let spec = serde_json::json!({"volumes":[{"name":"runtime","hostPath":{"path":"/usr"}}]});
+        let annotations = std::collections::HashMap::from([
+            ("io.pullpiri.network-namespace".into(), "ppq-managed".into())]);
+        let config = super::build_host_config(&container, &spec, false, false, false, &annotations);
+        assert_eq!(config["NetworkMode"], "ns:/run/netns/ppq-managed");
+        assert!(super::validate_network_namespace(&annotations, true).is_err());
+        let invalid = std::collections::HashMap::from([
+            ("io.pullpiri.network-namespace".into(), "../../untrusted".into())]);
+        assert!(super::validate_network_namespace(&invalid, false).is_err());
+    }
+
     use super::*;
 
     #[test]

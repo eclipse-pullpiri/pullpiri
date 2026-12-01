@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "dds-vehicle-sim"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Publishes virtual vehicle speed and destination ETA over real DDS (RTPS/UDP)"
+
+[dependencies]
+# Same DDS implementation and version as Pullpiri FilterGateway.
+dust_dds = "0.12.0"
+clap = { workspace = true }
+serde_json = { workspace = true }

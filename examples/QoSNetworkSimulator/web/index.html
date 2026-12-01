@@ -1,0 +1,131 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
+SPDX-License-Identifier: Apache-2.0
+-->
+<!--
+SPDX-FileCopyrightText: Copyright 2024 LG Electronics Inc.
+SPDX-License-Identifier: Apache-2.0
+
+Define the paired driving, transfer, lifecycle, and engineering demonstration UI.
+Loads visualization modules and the backend subscription; measured failures are
+displayed by the client rather than hidden with synthetic telemetry.
+-->
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pullpiri QosNetworkManager Simulator</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#131e30;--line:#29374e;--muted:#91a5bf;--blue:#61c7ff;--green:#67e8b3;--yellow:#f9d56e}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#eaf2ff;font:14px system-ui,sans-serif}header{padding:22px 28px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}h1{font-size:23px;margin:0 0 5px}small,.muted{color:var(--muted)}.badge{display:inline-block;border:1px solid #806c35;background:#3a321d;color:var(--yellow);padding:6px 10px;border-radius:20px;font-size:12px}.toolbar{display:flex;align-items:center;gap:12px;padding:15px 28px;flex-wrap:wrap}button,input,select{background:#1b2b43;border:1px solid #3c526f;color:white;padding:9px 13px;border-radius:8px}button{cursor:pointer}button.primary{background:#146b91}input{width:85px}main{display:grid;grid-template-columns:1.08fr 1fr;gap:18px;padding:0 24px 24px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}.panel-title{padding:17px 20px;display:flex;justify-content:space-between;border-bottom:1px solid var(--line);font-weight:650}.map{position:relative;height:580px;background:radial-gradient(ellipse at 30% 20%,#183b36,transparent 65%),#14272e}.map svg{width:100%;height:100%}.cluster{position:absolute;width:255px;padding:12px;background:#0b1429ed;border:1px solid #57718e;border-radius:12px;box-shadow:0 10px 24px #0007;transform:translate(-50%,-115%);pointer-events:none}.cluster h3{margin:0 0 9px;font-size:13px}.row{display:flex;justify-content:space-between;gap:8px;margin:7px 0}.bars{display:inline-flex;gap:3px;align-items:flex-end;height:15px}.bars i{width:4px;background:#33475d;border-radius:1px}.bars i.on{background:var(--green)}.legend{position:absolute;bottom:15px;left:15px;background:#0b1429d9;padding:12px;border-radius:10px;font-size:12px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:15px}.stat{background:#0b1424;border-radius:10px;padding:13px}.stat strong{display:block;font-size:20px;margin-top:8px}.progress{height:8px;background:#29374e;border-radius:8px;overflow:hidden;margin-top:10px}.progress span{display:block;height:100%;background:var(--green);transition:width .3s}.section{padding:0 17px 15px}.section h3{font-size:13px;color:var(--muted);margin:7px 0 12px}.pods{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pod{padding:12px 9px;border:1px solid #74632e;background:#282719;border-radius:9px}.pod b{font-size:12px;display:block;margin-bottom:8px}.pill{font-size:11px;color:var(--green)}.nodes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.node{background:#1c2b40;padding:9px;border-radius:7px;font-size:11px;display:flex;justify-content:space-between;gap:5px}.dot{color:var(--green)}canvas{width:100%;height:105px;background:#0b1424;border-radius:8px}.logs{height:100px;overflow:auto;background:#0b1424;padding:9px;border-radius:8px;font:11px/1.8 monospace}.note{font-size:11px;line-height:1.6;color:var(--muted);padding:0 18px 15px}.green{color:var(--green)}.yellow{color:var(--yellow)}@media(max-width:1000px){main{grid-template-columns:1fr}.map{height:530px}header{gap:15px}.nodes{grid-template-columns:repeat(2,1fr)}}
+.node.active{background:#315270;outline:1px solid var(--blue);animation:modulePulse .55s ease-in-out infinite alternate}.pod.loading{animation:modulePulse .7s ease-in-out infinite alternate}.pod.removing{opacity:0;transform:translateY(-15px) scale(.9);transition:opacity 1.4s,transform 1.4s}.pod[hidden]{display:none}.load-status{font-size:12px;color:var(--yellow);padding:10px 0}.pod{transition:opacity 1.4s,transform 1.4s}.traffic-label{color:var(--muted);font-size:11px}@keyframes modulePulse{from{box-shadow:0 0 0 transparent}to{box-shadow:0 0 16px #61c7ff77}}@media(prefers-reduced-motion:reduce){.node.active,.pod.loading{animation:none}.pod.removing{transition:none}}
+</style><link rel="stylesheet" href="visual.css"><link rel="stylesheet" href="desktop.css"><link rel="stylesheet" href="comparison.css"><link rel="stylesheet" href="trace-layout.css"><link rel="stylesheet" href="kernel-layout.css?v=compact-20261127"></head>
+<body>
+<script src="qos-native.js"></script>
+<header><div class="header-title"><h1>Pullpiri <span style="color:var(--blue)">QosNetworkManager Simulator</span></h1></div><div class="header-run-state" role="group" aria-label="Run time and status"><span id="clock" class="muted">00:00 / 05:00</span><span id="status" class="badge" role="status">Idle</span></div><span class="badge">SIMULATION · No real traffic or Pods</span></header>
+<div class="reconcile-scene panel">
+<div class="panel-title"><span>QoS settings / measured class traffic</span><span id="syncBadge" class="badge">Awaiting input BW</span></div>
+<div class="reconcile-body"><div class="allocation"><h3>🎯 Desired allocation <small>Kernel policy target</small></h3><div class="allocation-track"><div id="desiredAd" class="ad-fill">Location</div><div id="desiredRealtime" class="realtime-fill">VideoPhone</div><div id="desiredIvi" class="ivi-fill">IVI</div></div><div class="allocation-value" id="desiredValue">Active after departure</div></div>
+<div class="allocation"><h3>📡 Actual allocation <small>Delivered payload</small></h3><div class="allocation-track"><div id="actualAd" class="ad-fill">Location</div><div id="actualRealtime" class="realtime-fill">VideoPhone</div><div id="actualIvi" class="ivi-fill">IVI</div></div><div class="allocation-value" id="actualValue">Active after departure</div></div></div>
+<div class="reconcile-bottom"><strong id="visualCaption" aria-live="polite">QoS target ≠ measured TCP payload RX. Deadline completion is not guaranteed.</strong><label hidden><input id="holdMismatch" type="checkbox"> Preview pacing</label><span id="syncCount">Settings / measurements</span></div>
+</div>
+<section class="engineering panel">
+<div class="panel-title"><span>QoS / ACTUAL INTERNAL CALL LOG</span><span id="traceCycle" class="badge">NO CORRELATION</span></div>
+<div class="trace-context">
+<div class="trace-views">
+<div class="trace-tabs" role="tablist" aria-label="Trace view">
+<button id="overviewTab" role="tab" aria-controls="traceOverview" aria-selected="true">Overview</button>
+<button id="detailTab" role="tab" aria-controls="traceDetail" aria-selected="false">Internal</button>
+</div>
+<div id="traceOverview" class="trace-view architecture-wrap" role="tabpanel" aria-labelledby="overviewTab">
+<div class="architecture-legend">Actual calls · 2s display playback · Gray: no captured call</div>
+<div id="deploymentPlayback" class="deployment-playback" role="status">Waiting for actual REST / YAML deployment calls</div>
+<div class="architecture-lanes">
+<section class="architecture-lane"><h3>Demo control</h3>
+<div class="static-route">Web controls · HTTP / SSE</div>
+<div class="architecture-route-grid">
+<button class="arch-node" data-trace-node="browser"><b>Browser / HTTP client</b><small>Server-observed HTTP boundary only</small><small class="node-log-state">Not instrumented</small></button>
+<div class="observed-edge" data-log-edge="HttpClient|WebServer">↔</div>
+<button class="arch-node" data-trace-node="web"><b>Web server</b><small>server.js · HTTP / SSE</small><small class="node-log-state">Not instrumented</small></button>
+<div class="static-route route-wide">Web <span class="observed-edge" data-log-edge="WebServer|DemoControl">↔</span> manager · HTTP command / JSON state</div>
+<button class="arch-node" data-trace-node="manager"><b>External demo manager</b><small>demo_control.py · 50092</small><small class="node-log-state">Not instrumented</small></button>
+<div class="observed-edge" data-log-edge="DemoControl|NetworkClient">→</div>
+<button class="arch-node" data-trace-node="client"><b>network-client</b><small>One-shot CLI, not a resident service</small><small class="node-log-state">Not instrumented</small></button>
+<div class="static-route route-wide">CLI → QosNetworkManager · gRPC readback</div>
+<!-- TCP 트래픽 생성과 무선 모사는 외부 데모가 관리하므로 Native 배포 경로와 구분해서 보여준다. -->
+<div class="static-route route-wide">Demo manager → TCP / wireless simulation</div>
+<button class="arch-node route-wide" data-trace-node="workloads"><b>TCP/Wireless Simulator</b><small>Demo-managed traffic · native TCP endpoints / external wireless Pod</small><small class="node-log-state">Communication inactive</small></button>
+</div>
+</section>
+<section class="architecture-lane"><h3>Native workload execution</h3>
+<div class="static-route">Manager <span class="observed-edge" data-log-edge="DemoControl|ArtifactAPI">→</span> /api/artifact · YAML</div>
+<div class="architecture-route-grid">
+<button class="arch-node" data-trace-node="api"><b>API Server</b><small>REST /api/artifact · YAML reception</small><small class="node-log-state">Not instrumented</small></button>
+<div class="observed-edge" data-log-edge="APIServer|FilterGateway">↔</div>
+<button class="arch-node" data-trace-node="gateway"><b>FilterGateway</b><small class="node-log-state">Not instrumented</small></button>
+<div class="static-route route-wide">FilterGateway <span class="observed-edge" data-log-edge="FilterGateway|ActionController">↔</span> ActionController ↓</div>
+<button class="arch-node" data-trace-node="workload-controller"><b>ActionController</b><small>Separate workload process</small><small class="node-log-state">Not instrumented</small></button>
+<div class="observed-edge" data-log-edge="ActionController|PolicyManager">↔</div>
+<button class="arch-node" data-trace-node="policy-manager"><b>PolicyManager</b><small>Existing deployment policy only</small><small class="node-log-state">Not instrumented</small></button>
+<div class="static-route route-wide">ActionController <span class="observed-edge" data-log-edge="ActionController|QosNetworkManager">↔</span> QoS registration · <span class="observed-edge" data-log-edge="ActionController|NodeAgent">↔</span> workload RPC ↓</div>
+<button class="arch-node" data-trace-node="qos-manager"><b>QosNetworkManager</b><small>Node-local · 50093 · Model QoS · stored configuration validation</small><small class="node-log-state">Not instrumented</small></button>
+<div class="static-route">│</div>
+<button class="arch-node" data-trace-node="agent"><b>NodeAgent</b><small>Workload lifecycle / Pod YAML</small><small class="node-log-state">Not instrumented</small></button>
+<!-- Native 쪽에는 실제 배포 담당인 Podman까지만 남기고 데모 Simulator는 위의 Demo 영역에 둔다. -->
+<div class="static-route route-wide">Stored Policy validation · NodeAgent → Podman ↓</div>
+<button class="arch-node route-wide" data-trace-node="podman"><b>Podman</b><small class="node-log-state">Not instrumented</small></button>
+</div>
+</section>
+</div>
+<div class="static-route kernel-route">QosNetworkManager <span class="observed-edge" data-log-edge="QosNetworkManager|Kernel">↔</span> ip netns exec / tc · Workers → TCP traffic</div>
+<button class="arch-node kernel-node" data-trace-node="kernel"><b>Linux network kernel</b><small>Queues / interfaces / TCP · static dependency, not a captured call edge</small><small class="node-log-state">Not instrumented</small></button>
+</div>
+<div id="traceDetail" class="trace-view sequence-wrap" role="tabpanel" aria-labelledby="detailTab" hidden><svg id="sequenceDiagram" viewBox="0 0 1040 445" role="img" aria-label="Actual internal code-module call sequence"></svg></div>
+</div>
+<aside class="yaml-history" id="yamlHistory" aria-label="Web-submitted YAML" hidden>
+<h3>Web → API Server <small>Saved outbound YAML</small></h3>
+<p class="muted">Web 전송 원문 또는 원문 미기록 실행의 manifest 재구성 YAML입니다. 재구성 항목은 별도 표시하며 전송·접수 성공의 증거가 아닙니다. 최근 전송 원문 100건을 보관합니다.</p>
+<button id="yamlRefresh" type="button">Refresh YAML list</button>
+<p id="yamlHistoryStatus" role="status">저장된 YAML을 불러오는 중…</p>
+<div id="yamlSubmissionList" aria-label="Saved YAML names"></div>
+</aside>
+</div>
+<div class="console-tools"><b>EVENT CONSOLE</b><label>Filter <select id="traceLevel"><option value="ALL">ALL</option><option value="WARN">WARN / Error</option></select></label><label><input id="traceFreeze" type="checkbox"> Pause auto-scroll</label><button id="traceLive">Select latest</button><button id="traceNodeClear" hidden>Clear node filter</button><small id="traceNodeScope">All logged modules</small><small class="trace-legend">In-process calls, not inter-node RPC · Dashed: return · Red: error</small><span id="traceCollectionError" class="failure" role="status" hidden></span></div>
+<div class="console-grid"><div id="traceConsole" class="trace-console" aria-label="Message event console"></div><details class="payload-details" id="payloadDetails"><summary>Detailed payload</summary><pre id="tracePayload" class="trace-payload" aria-label="Selected message payload"></pre></details></div>
+<details class="evidence-note"><summary>QoS execution and log collection details</summary><p>Pullpiri measures generic kernel ingress and applies YAML application classes. Source creation, wireless emulation, MAP progress and run lifecycle belong to the external Web demo manager. Wireless and application queues are separate; events are QoS instrumentation, not whole-stack RPC captures.</p><code>common/proto/qos-network.proto · player/actioncontroller/src/bin/qos-network-manager.rs · examples/QoSNetworkSimulator/demo_control.py</code><pre id="traceCollectionDetails" aria-label="Log collection metadata"></pre></details>
+</section>
+<dialog id="yamlDialog" aria-labelledby="yamlContentTitle"><div class="yaml-dialog-header"><h2 id="yamlContentTitle">YAML content</h2><button id="yamlDialogClose" type="button" aria-label="Close YAML popup">닫기 ×</button></div><p id="yamlContentNote" class="muted"></p><p class="yaml-qos-legend">빨간색: managed에 적용한 QoS 확장 설정과 정책 참조. 공통 실행환경 설정은 제외합니다. 공통 수신 요구량 annotation은 QoS 적용이 아닙니다.</p><pre id="yamlContent" aria-label="Saved outbound YAML content" tabindex="0"></pre></dialog>
+<main><section class="panel"><div class="panel-title"><span>Driving scenario / inputs & effects</span><span class="muted">Virtual S route · Simulated DDS input</span></div>
+<div class="map" id="map"><svg viewBox="0 0 600 580" preserveAspectRatio="none" aria-label="Virtual driving map from France to Germany">
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#ffffff08"/></pattern></defs>
+<rect width="600" height="580" fill="url(#grid)"/><path d="M0 130 Q190 70 320 150 T600 100" fill="none" stroke="#244a58" stroke-width="18"/>
+<text x="30" y="60" fill="#81b5a2" font-size="23" font-weight="bold">FRANCE</text><text x="400" y="540" fill="#87a9cf" font-size="23" font-weight="bold">GERMANY</text>
+<path d="M20 495 L580 495" stroke="#f9d56e" stroke-width="2" stroke-dasharray="7 6"/><text x="25" y="483" fill="#f9d56e" font-size="13">Border / MAP checkpoint</text>
+<path id="road" d="M100 210 C100 80 500 100 495 230 S100 260 105 370 S470 370 470 495" fill="none" stroke="#0b1720" stroke-width="31"/>
+<use href="#road" stroke="#657583" stroke-width="23"/><use href="#road" stroke="#e9e9d7" stroke-width="1.5" stroke-dasharray="9 9"/>
+<path id="travel" fill="none" stroke="#67e8b3" stroke-width="5"/>
+<circle cx="100" cy="210" r="7" fill="#67e8b3"/>
+<g id="car"><circle r="23" fill="#61c7ff22"/><rect x="-11" y="-17" width="22" height="34" rx="7" fill="#61c7ff" stroke="#c5edff" stroke-width="2"/><rect x="-7" y="-8" width="14" height="10" rx="2" fill="#142a40"/></g>
+<g id="mapError" visibility="hidden" role="img" aria-label="HD map download incomplete" aria-hidden="true" style="pointer-events:all">
+<title>HD map download incomplete</title>
+<circle r="14" fill="#dc2626" stroke="#fecaca" stroke-width="2"/>
+<text y="6" text-anchor="middle" fill="white" font-size="21" font-weight="bold">!</text>
+<rect x="18" y="-12" width="106" height="24" rx="6" fill="#7f1d1d" stroke="#ef4444"/>
+<text x="71" y="4" text-anchor="middle" fill="#fff1f2" font-size="11" font-weight="bold">Map incomplete</text>
+</g></svg>
+<div id="mapWarning" class="map-warning" role="alert" hidden></div>
+<div class="cluster" id="cluster"><h3>🚘 VEHICLE LIVE <span id="carSpeed" class="muted"></span></h3><div class="row radio-row"><span><b id="network">5G</b> <span class="bars" id="bars"></span></span><b id="throughput">— Mbps</b></div><div class="row"><span>Location</span><b id="ad" class="green">— Mbps</b></div><div class="row"><span>VideoPhone</span><b id="realtime">— Mbps</b></div><div class="row"><span>IVI</span><b id="ivi">— Mbps</b></div></div>
+<div class="legend"><div>● Green: driven route　<span class="yellow">┄ Border</span></div><div id="distance" style="margin-top:7px">Border in 10.00 km · ETA 05:00</div></div></div>
+<div class="stats"><div class="stat"><small>HD map download</small><strong id="percent">0.0%</strong><div class="progress"><span id="progress" style="width:0"></span></div></div><div class="stat"><small>Remaining data</small><strong id="remaining">1,150 MB</strong><small id="downloadEta">0.0 Mbps · ETA —</small></div></div></section>
+<section class="panel"><div class="panel-title"><span>Pullpiri Master</span><span class="badge">Simulated state</span></div>
+<div class="section"><h3>Live Pod monitor</h3><div id="livePods" class="pods">Connecting…</div><small id="podHealth" class="muted"></small></div>
+<div class="section"><h3>Demo Pods · New deployment</h3><div id="deployment" class="load-status" aria-live="polite">Start registers and deploys Pods; driving begins after Ready.</div><div class="pods"><div class="pod" id="webCard" hidden><b>demo-control-web</b><span class="pill" id="webPod">Idle</span><div class="muted">Web / DDS / Decisions</div></div><div class="pod" id="adCard" hidden><b>ad-map</b><span class="pill" id="adPod">Idle</span><div class="muted">HD map download</div></div><div class="pod" id="iviCard" hidden><b>ivi-traffic</b><span class="pill" id="iviPod">Idle</span><div class="muted">General traffic</div></div></div></div>
+<div hidden><div class="nodes" id="nodes"></div></div>
+<div class="note" id="sourceSummary">Four Model types: EmergncyLocation / VideoPhone / VideoStream / ADMapDownload. With all enabled: 16 Models (eight TCP Sources and eight Receivers) across Original and Pullpiri, plus one external wireless Simulator. Default coverage: 4G (8–25 Mbps) → 5G (50–100 Mbps) → 4G → 5G. Model QoS is managed by Pullpiri. Deadline · 기한 목표형: 기한내에 완료를 보장하지 않습니다. Completion by the deadline is not guaranteed.</div>
+</section>
+<div class="toolbar panel" role="group" aria-label="Run controls">
+<label hidden for="speed"><input id="speed" type="number" min="10" max="150" value="120"></label>
+<label class="map-size-control" for="mapSize">MAP size <input id="mapSize" type="number" min="1" max="1000000" step="1" value="1150"> <span>MB (10⁶ bytes)</span></label>
+<div class="run-actions" role="group" aria-label="Playback actions"><button id="start" class="primary">Start</button><button id="pause">Pause</button><button id="reset">Reset</button></div>
+<label class="playback-control" for="rate">Playback <select id="rate"><option value="1">1× · 5 min</option><option value="5">5× · 1 min</option></select></label><small>Playback shortens time only. Entered MAP MB is the actual target for both branches.</small>
+<small id="transportNote">TCP test payload bytes model MAP download progress; this is not a real MAP content/file-integrity service. TCP packet loss/retransmissions and delivered payload goodput are different measurements.</small>
+</div>
+</main><script>const $ = id => document.getElementById(id);</script><script src="simulation.js"></script><script src="trace.js"></script><script src="trace_activity.js"></script><script src="engineering.js"></script><script>window.BACKEND_MODE=true;</script><script src="app.js"></script><script src="config.js"></script><script src="backend.js"></script></body></html>

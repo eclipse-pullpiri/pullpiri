@@ -1,0 +1,8 @@
+struct VehicleSpeed {
+	// datatype: double
+	// type: sensor
+	// unit: km/h
+	// description: Current vehicle speed.
+
+	double value;
+};

@@ -1,0 +1,36 @@
+/*
+* SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
+* SPDX-License-Identifier: Apache-2.0
+*/
+
+/* Keep desktop comparison views, the reconciliation diagram, and console visible. */
+@media(min-width:1200px) and (min-height:700px){
+ html,body{height:100%;margin:0}
+ body{height:100dvh;display:grid;grid-template-columns:minmax(380px,30%) minmax(0,1fr);grid-template-rows:auto auto 220px minmax(0,1fr);gap:10px;padding:0 12px 12px;overflow:hidden;font-size:13px}
+ header{grid-column:1/-1;padding:8px;min-height:0}header h1{font-size:20px;margin:0 0 3px}header small{font-size:12px}
+ .toolbar{grid-column:1/-1;padding:4px 8px;gap:12px;flex-wrap:nowrap;min-width:0}.toolbar button,.toolbar select,.toolbar input{padding:7px 10px}.toolbar #fullscreen{margin-left:auto}
+ .reconcile-scene{grid-column:2;grid-row:3;margin:0;min-width:0;min-height:0;border-radius:9px;display:grid;grid-template-rows:33px auto auto auto}
+ .panel-title{padding:8px 12px;font-size:13px}.badge{padding:3px 8px;font-size:11px}
+ .reconcile-body{padding:6px 16px;gap:30px;grid-template-columns:1fr 270px 1fr}.allocation h3{font-size:13px;margin:0 0 6px}.allocation h3 small{display:inline;margin-left:10px;font-size:11px}.allocation-track{height:29px}.allocation-value{font-size:12px;margin-top:5px}.loop-visual div{height:61px;padding:5px 0;font-size:22px}.loop-visual small{margin-top:1px}.reconcile-bottom{padding:2px 16px 5px;gap:16px;flex-wrap:nowrap}.reconcile-bottom strong{font-size:13px}.reconcile-bottom button{padding:7px 10px}.scene-note{padding:0 16px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ main{grid-column:1;grid-row:3/5;display:grid;grid-template-columns:1fr;grid-template-rows:minmax(320px,1fr) minmax(280px,1fr);gap:10px;padding:0;min-width:0;min-height:0;overflow:auto}
+ main>.panel{min-width:0;min-height:0;border-radius:9px}
+ main>.panel:first-child{display:grid;grid-template-rows:33px minmax(150px,1fr) 77px}
+ .map{height:100%;min-height:0}.cluster{width:218px;padding:7px;font-size:11px}.cluster h3{font-size:11px;margin:0 0 5px}.cluster .row{margin:4px 0}.legend{font-size:10px;padding:7px;bottom:7px;left:7px}
+ .stats{padding:7px;gap:7px}.stat{padding:7px}.stat strong{font-size:17px;margin-top:4px}.stat small{font-size:10px}.progress{margin-top:5px;height:5px}
+ main>.panel:nth-child(2){overflow:auto;scrollbar-width:thin}
+ .section{padding:0 10px 7px}.section h3{font-size:11px;margin:4px 0 6px}.load-status{font-size:11px;padding:4px 0}.pods{gap:5px}.pod{padding:6px}.pod b{font-size:11px;margin-bottom:3px}.pod .muted{font-size:10px}.nodes{grid-template-columns:repeat(4,1fr);gap:4px}.node{padding:5px;font-size:9px;gap:3px}.row{margin:4px 0}canvas{height:65px}.logs{height:48px;padding:5px;font-size:10px}.note{font-size:10px;line-height:1.35;padding:0 10px 7px}
+ .engineering{grid-column:2;grid-row:4;margin:0;min-height:0;min-width:0;display:grid;grid-template-rows:34px minmax(230px,1fr) 43px minmax(160px,.65fr) 34px;border-radius:9px}
+ .sequence-wrap{min-height:0;overflow:auto}.sequence-wrap svg{height:100%;width:100%;max-height:none;min-width:800px}.console-tools{padding:5px 10px;gap:12px;flex-wrap:nowrap;overflow:auto}.console-tools select,.console-tools button{padding:5px 8px;font-size:11px}.console-tools small{white-space:nowrap}.console-grid{min-height:0;min-width:0;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}.trace-console,.trace-payload{height:100%;min-height:0;min-width:0;padding:8px;font-size:12px;line-height:1.65}.trace-row{padding:4px 6px}.evidence-note{padding:6px 12px;overflow:auto;font-size:11px}.evidence-note[open]{position:relative;align-self:end;max-height:230px;background:#132238;z-index:3;box-shadow:0 -8px 20px #0008}
+}
+/* Keep the right-hand comparison compact without hiding controls or captions. */
+@media(min-width:1200px) and (min-height:700px){
+ .reconcile-body{grid-template-columns:minmax(0,1fr) 230px minmax(0,1fr);gap:14px;padding:6px 12px}
+ .allocation{min-width:0}.allocation h3 small{display:block;margin:3px 0 0}
+ .allocation-value{font-size:11px}
+ .reconcile-bottom{flex-wrap:wrap;gap:6px 12px;padding:4px 12px}
+ .reconcile-bottom strong{flex-basis:100%;min-width:0;font-size:12px}
+ .scene-note{white-space:normal;font-size:10px;line-height:1.4;padding:0 12px 6px}
+ .engineering{grid-template-rows:34px minmax(140px,1fr) auto minmax(100px,.65fr) auto}
+ .console-tools{flex-wrap:wrap;gap:5px 12px}
+}
+.cluster{transform:none;max-width:calc(100% - 16px)}

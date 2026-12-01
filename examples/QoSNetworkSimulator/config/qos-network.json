@@ -1,0 +1,5 @@
+{
+  "namespace": "ppq-managed-input",
+  "egressInterface": "out0",
+  "budgetMbps": 100
+}

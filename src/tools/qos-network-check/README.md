@@ -1,0 +1,28 @@
+# qos-network-check
+
+[한국어](README_KO.md)
+
+Product-only sanity check for Pullpiri QoS network management. It needs no Simulator, only a running
+Pullpiri node (API Server, ActionController, NodeAgent) and the QoS Manager.
+
+## What it checks
+1. QoS Manager is reachable, idle and reports no error.
+2. Two Models (Emergency, BestEffort) on a `type: wan` Network register in **Downlink and Uplink**.
+3. Downlink bands follow the level (Emergency before BestEffort); each Model has a WAN IP.
+4. Downlink `prio/tbf` queue and per-Model IP classifiers exist on the WAN bridge.
+5. Uplink `prio/tbf` queue and iptables `CLASSIFY` rules exist on the modem interface.
+6. After `terminate`, registrations, CLASSIFY rules and queues are gone.
+
+## Run
+```bash
+sudo env PULLPIRI_QOS_CLIENT=$REPO/src/target/debug/qos-network-client \
+  python3 src/tools/qos-network-check/qos_network_check.py
+```
+Exit code 0 means every check passed. It creates a test veth (`qoschk-up`) as the modem interface and the
+Podman network `qoschk-wan`, and removes both at the end. Stop any running Simulator first; this check
+writes the capacity observation file itself.
+
+Requires: root, `python3` with PyYAML, `tc`, `iptables`, `podman`, and the Alpine image used by the test Models.
+
+It verifies that settings are applied and released correctly. It does not shape real traffic or follow
+changing radio conditions; use the QoSNetworkSimulator for that.

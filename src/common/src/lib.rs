@@ -8,6 +8,9 @@ pub mod error;
 pub mod kvstore;
 pub mod setting;
 pub mod spec;
+pub mod qosnetwork {
+    include!("generated/qosnetwork.rs");
+}
 
 // gRPC protobuf module for RocksDB service
 pub mod rocksdbservice {

@@ -352,5 +352,5 @@ In this tutorial you:
 |-------|-------|----------|
 | `curl` returns connection refused | API server not running | Check `podman logs pullpiri-apiserver` |
 | Container not starting after scenario submit | Node name mismatch | Ensure `node` in YAML matches `hostname` output |
-| Container keeps restarting | `restartPolicy: Always` is set | Expected for helloworld demo; change to `Never` if needed |
+| Container keeps restarting | `restartPolicy: Always` is set | Expected for helloworld simulator; change to `Never` if needed |
 | `podman ps` shows no new container | nodeagent not running | Check `systemctl status nodeagent.service` or `journalctl -u nodeagent.service` |

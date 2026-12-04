@@ -5,7 +5,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # Network QoS
 
-- [한국어](network-qos_KO.md)
+- [한국어](network-qos_KR.md)
 
 ## Overview
 
@@ -14,16 +14,16 @@ Network QoS reads Model priorities and download deadlines, chooses allocation
 targets, and applies per-flow limits through the Linux kernel. These are control
 targets, not guarantees of actual throughput or packet latency.
 
-The [Simulator example](../../examples/QoSNetworkSimulator/README.md) compares
+The Simulator example (separate follow-up PR) compares
 **four Model types**: emergency location, video call, video streaming and map
 download. Enabling all four deploys 16 sender/receiver Models across Original and
-Managed branches, plus one externally created wireless Simulator Pod. Four is the
+QoS branches, plus one externally created wireless Simulator Pod. Four is the
 example's Model-type count, not the product's maximum supported Model count.
 
 ## How It Works
 
 - Model / Package → ActionController QoS validation → workload launch → `RegisterModel` → node-local QoS Manager
-- Model observations → `ReportObservations` → required-rate calculation → allocation → Linux PRIO / per-flow TBF / destination-port filters
+- Model observations → `ReportObservations` → required-rate calculation → allocation → Linux PRIO / per-flow TBF / Model WAN IP filters on the WAN bridge
 - Termination → `RemoveModel` → flow removal; final registration removal → root cleanup
 - External responsibilities: existing network topology, offered-load/progress reporting, optional capacity provider
 
@@ -35,39 +35,54 @@ results rather than making the product's allocation decisions.
 
 ## Configuration
 
-### Model and QoS Manager
+### Network (type: wan) and Package
 
 ```yaml
 apiVersion: v1
-kind: Model
+kind: Network
+metadata: {name: cellular-wan}
+spec:
+  type: wan                # vehicle-external network (modem/cellular/Internet) managed by the QoS Manager
+  uplink: wwan0            # modem-side interface
+  subnet: 10.200.0.0/24    # WAN IP range assigned to Models
+  gateway: 10.200.0.1
+  budgetMbps: 100          # Downlink budget (Internet -> Model)
+  uplinkMbps: 20           # Uplink budget (Model -> Internet); required only for uplink QoS
+---
+apiVersion: v1
+kind: Package
 metadata: {name: map-download}
 spec:
-  qos:
+  pattern:
+    - type: plain
+  models:
+    - name: map-download
+      node: HPC
+      resources: {volume: null, network: cellular-wan}   # references the type: wan Network
+      wanQoS:
+        level: Deadline
+        targetBandwidthMbps: 80
+        downloadTargetBytes: 500000000
+```
+
+- **Vehicle network (default):** every Model joins the Podman default network, which is the default interface for in-vehicle communication. The in-vehicle protocol is the OEM's choice, and WAN QoS never touches this path.
+- **WAN (optional):** the bridge interface connected to the 5G/4G/Wi-Fi modem. only Models whose `resources.network` names a `type: wan` Network are attached to the WAN by the QoS Manager, which then routes the Model default route via the WAN gateway and **classifies traffic by the Model WAN IP**. No port is declared.
+- Direction: the flat form (`level`, `targetBandwidthMbps`, `downloadTargetBytes`) is Downlink. To control Uplink, declare sections with one shared level:
+  ```yaml
+  wanQoS:
     level: Deadline
-    destinationPort: 23104
-    targetBandwidthMbps: 80
-    downloadTargetBytes: 500000000
-  containers:
-    - {name: app, image: example.org/map-downloader:1}
-```
-
-This YAML illustrates the field layout, not a ready-to-run workload: replace the
-`example.org` image and prepare the namespace, network path and observation reporter.
-`destinationPort` identifies the TCP flow. `targetBandwidthMbps: 80` caps demand;
-it does not reserve 80 Mbps. `downloadTargetBytes` specifies the 500-MB goal.
-Containers remain under `spec.containers`, without a new `spec.pod` wrapper.
-
-- Model `spec.qos` supplies Model requirements; no QoS Policy document, Package policy reference or storage key is created.
-- Existing PolicyManager placement and fault handling remain unchanged.
-- QoSManager loads and validates operator-owned network configuration from `PULLPIRI_QOS_CONFIG` at startup. RPC callers cannot override it.
-
-```json
-{"namespace":"ppq-managed-input","egressInterface":"out0","budgetMbps":100}
-```
+    downlink: {targetBandwidthMbps: 80, downloadTargetBytes: 500000000}
+    uplink: {targetBandwidthMbps: 20, uploadTargetBytes: 500000000}
+  ```
+  Downlink is shaped on the WAN bridge (destination = Model WAN IP). Uplink is shaped on the `uplink` interface; because the modem path applies source NAT, packets are classified before NAT with iptables `CLASSIFY` (source = Model WAN IP).
+- `wanQoS` sets the level and bandwidth inside the WAN; when omitted the Model is registered as BestEffort. Non-WAN Networks (e.g. legacy `dummy`) keep the existing path without QoS.
+- QoS is a deployment property, so Model YAML is unchanged and no QoS Policy document or Package policy reference is created.
+- `targetBandwidthMbps: 80` caps demand and does not reserve 80 Mbps. `downloadTargetBytes` is the 500-MB completion goal.
 
 - `minBandwidthMbps`: optional within-level reservation, default 0; lower-level minima without preemption of higher-level demand
 - `targetBandwidthMbps`: optional approved demand ceiling; unknown demand without a ceiling: saturated demand
-- Explicit `None`: lowest managed level; omitted `spec.qos`: registration bypass
+- Omitted `qos`: **allocated at the BestEffort level**; omitting QoS never lowers a Model's priority
+- `level`: one of Emergency, Realtime, Deadline, BestEffort; there is no separate `None` level
 
 ## Bandwidth Allocation
 
@@ -76,23 +91,44 @@ down. With 20 Mbps available, Emergency demand of 7 Mbps receives a 7-Mbps targe
 and Realtime demand of 15 Mbps receives 13 Mbps. Lower-level minima cannot take
 capacity ahead of these requests.
 
-- Processing order: **Emergency → Realtime → Deadline → BestEffort → None**; higher-level demand satisfied before allocation to the next level
+- Processing order: **Emergency → Realtime → Deadline → BestEffort**; higher-level demand satisfied before allocation to the next level
 - Priority meaning: order of bandwidth allocation under contention, not fixed percentages or automatic packet-latency guarantees
 
 | Level | Allocation rule |
 |---|---|
 | Emergency | First access to capacity, up to demand |
 | Realtime | Remaining capacity after Emergency |
-| Deadline | Delivery-efficiency-compensated required rate before BestEffort; optional acceleration after all other Model demand |
-| BestEffort | Remaining capacity after higher-level demand |
-| None | Remaining capacity after BestEffort |
+| Deadline | **Load balancing**: only the rate required to meet the deadline ahead of BestEffort; acceleration only from capacity left after all other Model demand |
+| BestEffort | Remaining capacity after higher-level demand, including Models with omitted `qos` |
 
 - Emergency / Realtime: demand capped by offered/approved ceiling; zero lower-level targets possible when higher-level demand consumes the budget
 - Deadline: remaining bytes / remaining time followed by delivery-efficiency correction; no unconditional request for the entire 80-Mbps ceiling; compensating demand ahead of BestEffort, additional acceleration only from otherwise unused capacity
 - BestEffort: residual-capacity use rather than fixed reservation; temporary reduction during Deadline catch-up, capacity return as compensated demand decreases or download completes
 - Same-level allocation: declared minima first, remaining capacity proportional to remaining demand; proportional minimum reduction under shortage; no lower-level minimum ahead of higher-level demand
 - Same-level example without minima: demands 10/30 Mbps and 20-Mbps available capacity → allocations 5/15 Mbps
-- Explicit None / omitted QoS: managed lowest-level flow / unregistered flow; no automatic equivalence
+- Omitted QoS: BestEffort allocation rank. Traffic not registered with the QoS Manager uses the kernel capacity left after registered flows (not a 1 kbit/s block)
+
+### Deadline Is a Load-Balancing Priority, Not an Urgent One
+
+Deadline is often misread as "served first like Emergency". The intent is the opposite.
+
+- **Purpose:** while a large download (for example a 500-MB map) is received, **protect
+  as much as possible the bandwidth of other Models** already being served on the current
+  wireless link (location, video call, video streaming).
+- **Method:** instead of taking all available capacity, receive only the **required rate**
+  `remaining bytes ÷ remaining time`, spreading the download load over the time until the deadline.
+- **As wireless bandwidth changes:** when it drops, Emergency and Realtime are kept first
+  and Deadline receives what remains. When it rises and capacity is left after every Model's
+  demand, Deadline uses only that surplus to get ahead, reducing the rate it will need if the
+  link degrades later.
+- **Relation to BestEffort:** only the rate needed to meet the deadline is served ahead of
+  BestEffort. Acceleration beyond it never reduces other Models' demand, including BestEffort.
+- **Difference from Emergency:** Emergency receives its whole demand first; Deadline receives
+  only its required rate. An 80-Mbps `targetBandwidthMbps` is never taken up front.
+
+For example, at 40 Mbps an Emergency-like Deadline would take all remaining 18 Mbps and leave
+video streaming at 0. The load-balancing Deadline takes the required 16 Mbps and leaves 2 Mbps
+for video streaming (the 40-Mbps row below).
 
 - Example inputs: Emergency=7, Realtime=15, BestEffort=30 Mbps; Deadline remaining=500 MB, time=250 s, ceiling=80 Mbps
 - Example feedback assumption: delivery efficiency 1.0; compensated Deadline demand equal to required rate
@@ -123,14 +159,13 @@ calculations, not measured performance or completion guarantees.
 
 Deadline adjusts bandwidth toward a completion deadline, but **completion by the deadline is not guaranteed**.
 A zero allocation retains a TCP maintenance floor rather than blocking all traffic.
-The current implementation identifies IPv4 TCP destination-port flows within one approved
-node-local network scope. Prepare namespaces and interfaces in advance. Change QoS
+The current implementation classifies flows by the Model IPv4 WAN IP on one node-local WAN Network. Change QoS
 declarations by terminating and relaunching the Model. Throughput, latency, deadline
 compliance and safety certification are not guaranteed.
 
 ## Further Reading
 
-- [Simulator walkthrough](../../examples/QoSNetworkSimulator/README.md): installation, running the example and reading its dashboard.
+- Simulator walkthrough (separate follow-up PR): installation, running the example and reading its dashboard.
 
 ## Deployment Considerations
 
@@ -141,9 +176,20 @@ and automatic provisioning of Slave network interfaces/settings are not implemen
 each node requires prior network configuration. Multi-node QoS integration is planned
 for the next version.
 
-### Separate the Demo from the Service
+### Supported Environment
 
-The Web, DemoControl, wireless Simulator and comparison workers demonstrate QoS;
+| Item | Requirement |
+|---|---|
+| iproute2 | 5.5 or later; `tc -j qdisc show` must report numeric TBF `rate` values (verify with `tc -V`) |
+| Kernel (QoS Manager) | `CONFIG_NET_SCH_PRIO`, `CONFIG_NET_SCH_TBF`, `CONFIG_NET_CLS_U32`, `CONFIG_NET_CLS_MATCHALL`; Uplink also needs `CONFIG_NETFILTER_XT_TARGET_CLASSIFY` and `iptables` |
+| Kernel (QoSNetworkSimulator only) | `CONFIG_NET_SCH_NETEM`; `CONFIG_TCP_CONG_BBR` when BBR is selected |
+| IP version | IPv4 only; IPv6 traffic on the QoS interface is not classified |
+
+With older iproute2, the TBF rate readback fails and every QoS registration is rejected.
+
+### Separate the Simulator from the Service
+
+The Web, SimulatorControl, wireless Simulator and comparison workers demonstrate QoS;
 they are **not required production components**. Deploy the QoS-enabled Pullpiri
 common modules, ActionController and NodeAgent, the separate `qos-network-manager`
 process, actual workload Models and a trusted observation reporter instead.
@@ -154,71 +200,38 @@ Containers have different `127.0.0.1` endpoints unless they share the appropriat
 network namespace. Do not assume authenticated remote-node transport or automatic
 multi-node QoS routing is implemented.
 
-### Select the Network Interface and Scope
+### WAN Network and QoS Manager Deployment
 
-Prepare an operator-owned JSON file and select it with `PULLPIRI_QOS_CONFIG`.
-This example must be adapted to a **previously provisioned network**:
-
-```json
-{
-  "namespace": "service-net",
-  "egressInterface": "qos-out0",
-  "budgetMbps": 100
-}
-```
-
-| Field | Deployment meaning |
-|---|---|
-| `namespace` | Existing network namespace entered through `ip netns exec`. The configuration does not create it. |
-| `egressInterface` | Egress interface **inside that namespace** on which limits are applied. Managed packets must actually traverse this direction. |
-| `budgetMbps` | Operator-approved total allocation ceiling, not automatic physical-link or available-bandwidth measurement. |
-
-Design the packet path before choosing an interface. Receiver traffic requires an
-appropriate upstream egress control point, such as a routed/veth path; this code
-does not automatically redirect arbitrary host ingress or provision networking.
-Do not copy the demo's `ppq-managed-input` / `out0` names into a service deployment.
-
-### Configure Services and Permissions
-
-Example service environment values follow. The Package placement node must match
-the actual node identity supplied as `PULLPIRI_QOS_NODE`.
+- Deploy the WAN definition (uplink, subnet, budget) as `kind: Network` (`type: wan`); no separate operator file is used.
+- The QoS Manager creates the WAN Podman network, attaches Models, and applies per-IP PRIO/TBF on the host WAN bridge. It re-checks attachments and IPs every 2 s so restarts that change IPs are followed.
+- Shaping applies to traffic the host **routes into the WAN bridge**. Prepare the path and firewall (FORWARD accept) so packets from the modem (uplink) are routed by the host into the WAN bridge.
+- The QoS Manager pod includes a restricted Podman gateway (`qos-podman-gateway`). It allows only container/network inspection and network create/connect/disconnect; container create/start/delete are rejected. Only NodeAgent creates workloads.
 
 ```ini
-# qos-network-manager service
-PULLPIRI_QOS_CONFIG=/etc/pullpiri/qos-network.json
+# qos-network-manager (uses only the gateway socket; --pid=host to enter Model network namespaces)
 PULLPIRI_QOS_NODE=vehicle-node-01
-PULLPIRI_QOS_NAMESPACES=service-net
 PULLPIRI_QOS_LISTEN=127.0.0.1:50093
-
-# ActionController and observation reporter
+PULLPIRI_QOS_PODMAN_SOCKET=/run/pullpiri-qos/gateway/podman.sock
+# qos-podman-gateway (the Podman socket is mounted only here)
+PULLPIRI_QOS_GATEWAY_SOCKET=/run/pullpiri-qos/gateway/podman.sock
+# ActionController / observation reporter
 PULLPIRI_QOS_ENDPOINT=http://127.0.0.1:50093
 ```
 
-For container deployment, mount configuration read-only, provide access to the
-intended `/run/netns`, install `ip` and `tc`, and validate the privileges needed
-for namespace entry and queue management under the chosen runtime/security policy.
-Do not grant unrestricted privileged access simply to suppress errors. Use a
-dedicated control point rather than competing with another qdisc owner or sharing
-management/safety-critical interfaces. Validate conflicts and recovery first.
-Configuration is loaded at startup; apply changes during maintenance after
-cleaning up affected workloads.
+**Internet exit of the vehicle network (recommendation)**
 
-Running Models in a selected namespace separately requires NodeAgent's
-`PULLPIRI_NAMESPACE_ALLOWLIST` and the Model metadata annotation
-`io.pullpiri.network-namespace`. Workload and shaping namespaces can differ
-depending on the packet path. Manager configuration does not connect workloads
-to the network automatically.
+The vehicle network (Podman default network) keeps a NAT path to the Internet, so Models without a WAN declaration can reach the Internet without QoS. In production, blocking traffic from the default network toward the modem with the node firewall is recommended.
 
 ### Supply Real Observations and Capacity
 
-Replace demo CONFIG and the simulated clock with actual offered demand, cumulative
+Replace simulator CONFIG and the simulated clock with actual offered demand, cumulative
 received bytes and remaining business time. Deadline needs an approved download
 target and a valid `secondsLeft` for the real completion requirement. Provide a
 node-local reporter independent of the Web and refresh complete
 `ReportObservations` batches covering registered Models.
 
 If `PULLPIRI_QOS_CAPACITY_FILE` is configured, a trusted external provider must
-refresh `capacityMbps` and `observedUnixMs`. Without it, the Manager uses the JSON
+refresh `capacityMbps` (Downlink), `uplinkCapacityMbps` (Uplink; falls back to `capacityMbps`) and `observedUnixMs`. Without it, the Manager uses the JSON
 budget; it does not measure wireless capacity automatically. Observations older
 than five seconds are rejected and values are capped by the budget. The kernel
 plan retains a positive minimum budget, so capacity zero is not a complete block.
@@ -226,8 +239,61 @@ Link-disconnection handling and vehicle-signal validation belong to the deployme
 
 ### Validate Before Deployment
 
-- One network scope and at most 15 distinct IPv4 TCP destination-port flows are supported per Manager. Do not assume UDP, automatic application classification or multi-interface management.
+- One WAN Network and at most 15 attached Models are supported per Manager; IPv6 and multiple WANs per Model are not supported. Do not assume multi-interface management.
 - Verify workload readiness, actual packet paths, classifiers, kernel readback and receiver counters together. `verified` alone is not throughput evidence.
 - Exercise rollback after registration failure, queue cleanup on termination and Model re-registration after Manager restart. Persistent registration replay is not provided.
 - Monitor observation loss, link degradation, process failures and network conflicts. Define recovery procedures and assess whether retaining the last configuration on stale observations is safe for the actual service.
-- Authenticated remote control, throughput/latency guarantees and safety certification are not provided. **Completion by the Deadline is not guaranteed.** Do not treat the demo deployment as a validated production design.
+- Authenticated remote control, throughput/latency guarantees and safety certification are not provided. **Completion by the Deadline is not guaranteed.** Do not treat the simulator deployment as a validated production design.
+
+### Downlink and Uplink together
+A Model has one `level`; bandwidth is declared per direction. Each declared direction is registered separately and shaped independently.
+
+| | Downlink (Internet -> Model) | Uplink (Model -> Internet) |
+|---|---|---|
+| Shaped on | WAN bridge, queue `7a:` | modem `uplink` interface, queue `7b:` |
+| Classified by | destination IP = Model WAN IP | source IP = Model WAN IP (iptables `CLASSIFY`, before NAT) |
+| Budget | Network `budgetMbps` / `capacityMbps` | Network `uplinkMbps` / `uplinkCapacityMbps` |
+| Competes with | Models declaring Downlink | Models declaring Uplink |
+| Deadline goal | `downloadTargetBytes` | `uploadTargetBytes` |
+
+The Model keeps one WAN attachment and IP for both directions, and `terminate` releases both. If one direction fails to register, the other is released and the workload is rolled back.
+
+```yaml
+kind: Network
+metadata: {name: cellular-wan}
+spec: {type: wan, uplink: wwan0, subnet: 10.200.0.0/24, gateway: 10.200.0.1, budgetMbps: 100, uplinkMbps: 20}
+---
+kind: Package
+spec:
+  models:
+    - name: videophone            # both directions
+      node: HPC
+      resources: {volume: null, network: cellular-wan}
+      wanQoS: {level: Realtime, downlink: {targetBandwidthMbps: 15}, uplink: {targetBandwidthMbps: 5}}
+    - name: map-and-log           # Deadline in both directions
+      node: HPC
+      resources: {volume: null, network: cellular-wan}
+      wanQoS:
+        level: Deadline
+        downlink: {targetBandwidthMbps: 80, downloadTargetBytes: 500000000}
+        uplink: {targetBandwidthMbps: 10, uploadTargetBytes: 200000000}
+    - name: emergency-event       # Uplink only
+      node: HPC
+      resources: {volume: null, network: cellular-wan}
+      wanQoS: {level: Emergency, uplink: {targetBandwidthMbps: 3}}
+    - name: video-stream          # legacy flat form = Downlink only
+      node: HPC
+      resources: {volume: null, network: cellular-wan}
+      wanQoS: {level: BestEffort, targetBandwidthMbps: 30}
+```
+- The level is shared by both directions; a different level per direction is not supported.
+- Rejected: mixing the flat form with `downlink`/`uplink`; `downloadTargetBytes` under `uplink` (or `uploadTargetBytes` under `downlink`); `uplink` without `uplinkMbps` on the Network; Deadline without a target size.
+- Omitting `wanQoS` registers Downlink BestEffort only.
+- Deadline in both directions needs observation reports per direction.
+
+### Limitations
+- **Downlink is shaped on the WAN bridge, behind the real bottleneck**, so it relies on TCP congestion control to slow senders. Set `budgetMbps` at or below the real link rate.
+- **Uplink** uses `uplinkMbps`/`uplinkCapacityMbps` only (no Downlink fallback). 5% of the Uplink budget (min 1 Mbps) is kept for unclassified traffic such as host DNS/NTP and TCP ACKs of Downlink flows.
+- A modem interface that already has a root queue is rejected unless `PULLPIRI_QOS_REPLACE_ROOT_QDISC=true` is set for the QoS Manager.
+- Host `iptables` must use the same backend (nft/legacy) as the QoS Manager image (iptables 1.8.x nft).
+- Podman API v4 libpod is assumed (CNI). Netavark-based hosts are not verified.

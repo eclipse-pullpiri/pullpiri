@@ -10,6 +10,7 @@ members = [
     "player/actioncontroller",
     "player/filtergateway",
     "player/statemanager",
+    "player/qosnetworkmanager",
     "server/apiserver",
     "server/monitoringserver",
     "server/policymanager",

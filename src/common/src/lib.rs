@@ -6,16 +6,9 @@ pub use crate::error::Result;
 
 pub mod error;
 pub mod kvstore;
+pub mod qos_network;
 pub mod setting;
 pub mod spec;
-#[path = "qos-network-levels.rs"]
-pub mod qos_levels;
-#[path = "qos-network-observation.rs"]
-pub mod qos_observation;
-#[path = "qos-network-binding.rs"]
-pub mod qos_binding;
-#[path = "qos-network-runtime_trace.rs"]
-pub mod runtime_trace;
 pub mod qosnetwork {
     include!("generated/qosnetwork.rs");
 }

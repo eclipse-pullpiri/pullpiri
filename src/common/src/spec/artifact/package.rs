@@ -43,6 +43,10 @@ pub struct ModelInfo {
     name: String,
     node: String,
     resources: Resource,
+    // Optional WAN (vehicle-external cellular/Internet link) QoS; omitted means BestEffort.
+    // Distinct from `resources.network`, which names a container Network artifact.
+    #[serde(default, rename = "wanQoS")]
+    wan_qos: Option<crate::qos_network::types::WanQos>,
 }
 
 impl ModelInfo {
@@ -56,6 +60,10 @@ impl ModelInfo {
 
     pub fn get_resources(&self) -> Resource {
         self.resources.clone()
+    }
+
+    pub fn get_wan_qos(&self) -> Option<&crate::qos_network::types::WanQos> {
+        self.wan_qos.as_ref()
     }
 }
 
@@ -126,6 +134,7 @@ mod tests {
                             volume: Some("vol1".to_string()),
                             network: Some("net1".to_string()),
                         },
+                        wan_qos: None,
                     },
                     ModelInfo {
                         name: "model2".to_string(),
@@ -134,6 +143,7 @@ mod tests {
                             volume: Some("vol2".to_string()),
                             network: None,
                         },
+                        wan_qos: None,
                     },
                 ],
             },
@@ -176,6 +186,7 @@ mod tests {
                 volume: Some("test-vol".to_string()),
                 network: Some("test-net".to_string()),
             },
+            wan_qos: None,
         };
 
         assert_eq!(model.get_name(), "test-model");
@@ -272,5 +283,39 @@ mod tests {
         assert_eq!(running, ModelStatusState::Running);
         assert_eq!(none, ModelStatusState::None);
         assert_eq!(error, ModelStatusState::Error);
+    }
+
+    #[test]
+    fn package_model_wan_qos_is_optional_and_validated() {
+        let base = "name: app\nnode: HPC\nresources: {volume: null, network: net1}\n";
+        let legacy: ModelInfo = serde_yaml::from_str(base).unwrap();
+        assert!(legacy.get_wan_qos().is_none());
+        assert_eq!(
+            legacy.get_resources().get_network(),
+            Some("net1".to_string())
+        );
+        let qos: ModelInfo = serde_yaml::from_str(&format!(
+            "{base}wanQoS: {{level: Realtime, targetBandwidthMbps: 15}}\n"
+        ))
+        .unwrap();
+        assert_eq!(
+            qos.get_wan_qos()
+                .unwrap()
+                .downlink
+                .as_ref()
+                .unwrap()
+                .target_bandwidth_mbps,
+            Some(15)
+        );
+        assert!(
+            serde_yaml::from_str::<ModelInfo>(&format!("{base}wanQoS: {{level: Typo}}\n")).is_err()
+        );
+        assert!(
+            serde_yaml::from_str::<ModelInfo>(&format!(
+                "{base}wanQoS: {{level: Realtime, destinationPort: 1}}\n"
+            ))
+            .is_err(),
+            "port is no longer accepted"
+        );
     }
 }

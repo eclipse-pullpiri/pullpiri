@@ -4,12 +4,11 @@
 */
 syntax = "proto3"; // Separate workload lifecycle from node-local bandwidth enforcement.
 package qosnetwork;
-// ActionController owns registration; observation clients only report demand or read state.
+// ActionController owns registration; observation clients only report observations or read state.
 service QosNetworkConnection {
   rpc RegisterModel(ModelRegistration) returns (QosState);
   rpc RemoveModel(ModelRemoval) returns (QosState);
   rpc GetState(StateRequest) returns (QosState);
-  rpc ReportDemand(DemandReport) returns (QosState);
   rpc ReportObservations(ObservationBatch) returns (QosState); // Apply one complete observation cycle to avoid mixed allocation inputs.
 }
 // Use the shared validated registration representation.
@@ -22,8 +21,6 @@ message ModelRemoval {
 }
 // Keep state queries separate from configuration changes.
 message StateRequest {}
-// Report offered demand rather than shaped receive throughput.
-message DemandReport { string model_id = 1; double demand_mbps = 2; }
 // Accept raw progress and time, not externally computed Deadline allocations.
 message ObservationBatch { string json = 1; }
 // Expose policy targets separately from measured throughput.

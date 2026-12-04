@@ -3,8 +3,8 @@
 * SPDX-License-Identifier: Apache-2.0
 */
 //! Let ActionController own QoS lifecycle independently of Web.
-use common::qos_network::binding::ModelRegistration;
-use common::qos_network::types::WanQos;
+use common::spec::artifact::network::qos::binding::ModelRegistration;
+use common::spec::artifact::network::qos::types::WanQos;
 use common::spec::artifact::package::ModelInfo;
 use common::spec::artifact::Network;
 
@@ -131,7 +131,7 @@ mod tests {
             (r.network.name.as_str(), r.direction),
             (
                 "cellular-wan",
-                common::qos_network::types::Direction::Downlink
+                common::spec::artifact::network::qos::types::Direction::Downlink
             )
         );
         let up_net: common::spec::artifact::Network = serde_yaml::from_str(
@@ -143,8 +143,8 @@ mod tests {
         assert_eq!(
             regs.iter().map(|r| r.direction).collect::<Vec<_>>(),
             [
-                common::qos_network::types::Direction::Downlink,
-                common::qos_network::types::Direction::Uplink
+                common::spec::artifact::network::qos::types::Direction::Downlink,
+                common::spec::artifact::network::qos::types::Direction::Uplink
             ]
         );
         assert!(
@@ -160,7 +160,7 @@ mod tests {
         let r = &super::registrations(&omitted, &network).unwrap()[0];
         assert_eq!(
             r.qos.level,
-            common::qos_network::types::QosLevel::BestEffort
+            common::spec::artifact::network::qos::types::QosLevel::BestEffort
         );
         let vehicle: common::spec::artifact::Network = serde_yaml::from_str(
             "apiVersion: v1\nkind: Network\nmetadata: {name: net1}\nspec: {dummy: x}\n",

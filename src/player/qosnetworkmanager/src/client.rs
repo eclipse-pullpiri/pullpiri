@@ -3,6 +3,14 @@
 * SPDX-License-Identifier: Apache-2.0
 */
 //! Provide observation and state commands without exposing workload lifecycle control.
+// Reuse the manager observation schema without a separate library crate.
+#[allow(dead_code)]
+#[path = "allocation.rs"]
+mod allocation;
+#[allow(dead_code)]
+#[path = "observation.rs"]
+mod observation;
+
 // Use the async runtime for node-local RPC calls.
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -34,7 +42,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         if raw.len() > 65536 {
             return Err("Observation batch exceeds 64 KiB".into());
         }
-        let _: qosnetworkmanager::observation::ObservationBatch = serde_json::from_str(&raw)?;
+        let _: observation::ObservationBatch = serde_json::from_str(&raw)?;
         c.report_observations(common::qosnetwork::ObservationBatch { json: raw })
             .await?
             .into_inner()

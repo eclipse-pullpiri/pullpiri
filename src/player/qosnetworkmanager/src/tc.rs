@@ -3,10 +3,10 @@
 * SPDX-License-Identifier: Apache-2.0
 */
 //! Kernel side of the QoS Manager: PRIO/TBF queues and WAN-IP classifiers on the host WAN bridge.
+use crate::allocation::{allocate, BandwidthRequest, PACKET_OVERHEAD_ALLOWANCE};
+use crate::observation::{reconcile_with_feedback, DeliveryFeedback, ObservationBatch};
 use crate::ModelRegistration;
-use common::qos_network::types::{Direction, QosLevel};
-use qosnetworkmanager::allocation::{allocate, BandwidthRequest, PACKET_OVERHEAD_ALLOWANCE};
-use qosnetworkmanager::observation::{reconcile_with_feedback, DeliveryFeedback, ObservationBatch};
+use common::spec::artifact::network::qos::types::{Direction, QosLevel};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::net::Ipv4Addr;
@@ -547,7 +547,7 @@ pub(crate) fn uplink_classifiers(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use common::qos_network::binding::ModelRegistration as ModelRequirements;
+    use common::spec::artifact::network::qos::binding::ModelRegistration as ModelRequirements;
     fn fixture(name: &str, level: &str, minimum: u32, port: u16) -> ModelRegistration {
         ModelRegistration {
             requirements: serde_json::from_value(json!({"modelId":name,"node":"HPC",

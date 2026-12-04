@@ -16,7 +16,7 @@ Pullpiri node (API Server, ActionController, NodeAgent) and the QoS Manager.
 ## Run
 ```bash
 sudo env PULLPIRI_QOS_CLIENT=$REPO/src/target/debug/qos-network-client \
-  python3 examples/qos-network-check/qos_network_check.py
+  python3 src/tools/qos-network-check/qos_network_check.py
 ```
 Exit code 0 means every check passed. It creates a test veth (`qoschk-up`) as the modem interface and the
 Podman network `qoschk-wan`, and removes both at the end. Stop any running Simulator first; this check

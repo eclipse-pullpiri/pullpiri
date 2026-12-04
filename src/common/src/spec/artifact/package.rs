@@ -46,7 +46,7 @@ pub struct ModelInfo {
     // Optional WAN (vehicle-external cellular/Internet link) QoS; omitted means BestEffort.
     // Distinct from `resources.network`, which names a container Network artifact.
     #[serde(default, rename = "wanQoS")]
-    wan_qos: Option<crate::qos_network::types::WanQos>,
+    wan_qos: Option<crate::spec::artifact::network::qos::types::WanQos>,
 }
 
 impl ModelInfo {
@@ -62,7 +62,7 @@ impl ModelInfo {
         self.resources.clone()
     }
 
-    pub fn get_wan_qos(&self) -> Option<&crate::qos_network::types::WanQos> {
+    pub fn get_wan_qos(&self) -> Option<&crate::spec::artifact::network::qos::types::WanQos> {
         self.wan_qos.as_ref()
     }
 }

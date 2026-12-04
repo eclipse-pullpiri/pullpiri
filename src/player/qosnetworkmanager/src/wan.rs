@@ -5,7 +5,7 @@
 //! Attach Models to a `type: wan` Podman network through the restricted Podman gateway.
 //! The gateway only allows container/network inspection and network create/connect/disconnect,
 //! so this module can never create or delete workloads (NodeAgent keeps that role).
-use common::qos_network::binding::ModelRegistration;
+use common::spec::artifact::network::qos::binding::ModelRegistration;
 use common::spec::artifact::network::WanNetwork;
 use serde_json::{json, Value};
 use std::io::{Read, Write};

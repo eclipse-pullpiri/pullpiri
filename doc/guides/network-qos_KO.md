@@ -15,11 +15,7 @@ SPDX-License-Identifier: Apache-2.0
 커널의 흐름별 속도 제한으로 적용합니다. Model의 실제 처리량이나 패킷 지연을 보장하는
 기능은 아니므로 목표 할당과 실제 수신량을 함께 확인해야 합니다.
 
-Simulator 예제 (separate follow-up PR)는 긴급 위치 정보,
-영상 통화, 영상 스트리밍, 지도 다운로드의 **4가지 Model 유형**을 비교합니다. 4가지 Model 유형을 모두
-선택하면 Pullpiri는 QoS 수신 Model 4개를 WAN Network에 배포하고, 비교용
-송신·Original 워커와 무선 Simulator는 SimulatorControl가 직접 실행합니다. 4가지 Model 유형은 예제의 구성일 뿐 제품이 지원하는
-Model 수를 네 개로 제한한다는 뜻은 아닙니다.
+<!-- TODO: 예제 전용 repository가 생기면 예제 링크를 추가합니다. -->
 
 ## How It Works
 
@@ -32,7 +28,6 @@ Model 수를 네 개로 제한한다는 뜻은 아닙니다.
 ActionController는 워크로드의 시작·종료에 맞춰 QoS 등록을 관리합니다. 외부 보고자는
 실제 송신 목표, 누적 수신량과 남은 시간을 전달합니다. QoS Manager는 이 관측값과
 운영자가 허용한 네트워크 예산으로 목표를 계산하고 커널 설정을 적용합니다.
-Web은 이 과정을 관측하는 화면이며 제품 배분 판단을 대신하지 않습니다.
 
 ## Configuration
 
@@ -78,10 +73,9 @@ spec:
   Downlink는 WAN bridge에서 목적지 IP(Model WAN IP)로, Uplink는 `uplink` 인터페이스에서 제어합니다. 모뎀 경로에서 출발지 NAT가 일어나므로 Uplink는 NAT 전에 iptables `CLASSIFY`로 출발지 IP(Model WAN IP)를 분류합니다.
 - `wanQoS`는 WAN 안에서의 등급과 대역폭입니다. 생략하면 BestEffort로 등록됩니다. `type: wan`이 아닌 Network(기존 `dummy` 등)는 기존 경로 그대로이며 QoS를 거치지 않습니다.
 - QoS는 Model 자체가 아니라 배포 속성이므로 Model YAML은 변경하지 않습니다. QoS용 Policy 문서·Package policy 참조는 만들지 않습니다.
-- `targetBandwidthMbps: 80`은 수요 상한이지 80 Mbps 예약이 아닙니다. `downloadTargetBytes`는 완료 목표 크기(500 MB)입니다.
-
 - `minBandwidthMbps`: 선택적 등급 내 예약량, 기본 0; 하위 등급 최소량의 상위 수요 선점 불가
-- `targetBandwidthMbps`: 선택적 승인 수요 상한; 수요·상한 모두 미지정 시 포화 수요 취급
+- `targetBandwidthMbps`: 선택적 승인 수요 상한이며 예약이 아님(예: `80`은 수요 상한이지 80 Mbps 예약이 아님); 수요·상한 모두 미지정 시 포화 수요 취급
+- `downloadTargetBytes`: 완료 목표 크기(예: 500 MB)
 - `qos` 생략: **BestEffort와 같은 순위로 배분**. QoS를 적지 않았다는 이유로 우선순위가 낮아지지 않음
 - `level`: Emergency, Realtime, Deadline, BestEffort 중 하나. 별도의 `None` 등급은 없음
 

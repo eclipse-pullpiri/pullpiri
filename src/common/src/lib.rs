@@ -6,7 +6,6 @@ pub use crate::error::Result;
 
 pub mod error;
 pub mod kvstore;
-pub mod qos_network;
 pub mod setting;
 pub mod spec;
 pub mod qosnetwork {

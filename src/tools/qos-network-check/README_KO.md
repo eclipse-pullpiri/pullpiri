@@ -16,7 +16,7 @@ ActionController, NodeAgent)와 QoS Manager만 있으면 됩니다.
 ## 실행
 ```bash
 sudo env PULLPIRI_QOS_CLIENT=$REPO/src/target/debug/qos-network-client \
-  python3 examples/qos-network-check/qos_network_check.py
+  python3 src/tools/qos-network-check/qos_network_check.py
 ```
 종료 코드 0은 모든 확인이 통과했다는 뜻입니다. 모뎀 인터페이스 역할의 시험용 veth(`qoschk-up`)와 Podman 네트워크
 `qoschk-wan`을 만들었다가 마지막에 지웁니다. 이 도구가 용량 관측 파일을 직접 쓰므로 실행 중인 Simulator는 먼저 멈추세요.

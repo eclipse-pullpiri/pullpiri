@@ -4,7 +4,7 @@
 */
 //! Level-ordered bandwidth allocator used by the QoS Manager and the preview tool.
 //! Use configured or observed capacity, never shaped throughput, as the budget.
-use common::qos_network::types::{ModelQos, QosLevel};
+use common::spec::artifact::network::qos::types::{ModelQos, QosLevel};
 use serde::Serialize;
 use std::collections::BTreeSet;
 

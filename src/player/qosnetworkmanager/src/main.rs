@@ -4,14 +4,18 @@
 */
 //! QoS Manager: attaches Models to their `type: wan` Network and shapes traffic per Model WAN IP,
 //! with independent Downlink (WAN bridge) and Uplink (modem interface) lanes.
+mod allocation;
+mod observation;
 mod rpc;
 mod tc;
 mod wan;
 
-use common::qos_network::binding::{identifier, ModelRegistration as ModelRequirements};
-use common::qos_network::types::Direction;
+use crate::observation::{DeliveryFeedback, ObservationBatch};
 use common::qosnetwork::qos_network_connection_server::QosNetworkConnectionServer;
-use qosnetworkmanager::observation::{DeliveryFeedback, ObservationBatch};
+use common::spec::artifact::network::qos::binding::{
+    identifier, ModelRegistration as ModelRequirements,
+};
+use common::spec::artifact::network::qos::types::Direction;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::net::Ipv4Addr;

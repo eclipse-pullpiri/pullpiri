@@ -3,14 +3,14 @@
 * SPDX-License-Identifier: Apache-2.0
 */
 //! gRPC service of the QoS Manager: validates callers and inputs, then drives the Manager state.
+use crate::observation::ObservationBatch;
 use crate::tc::apply;
 use crate::{wan, Manager, ModelRegistration};
-use common::qos_network::binding::ModelRegistration as ModelRequirements;
 use common::qosnetwork::{
     qos_network_connection_server::QosNetworkConnection, ModelRegistration as RpcRegistration,
     ModelRemoval, QosState, StateRequest,
 };
-use qosnetworkmanager::observation::ObservationBatch;
+use common::spec::artifact::network::qos::binding::ModelRegistration as ModelRequirements;
 use serde_json::{json, Value};
 use std::net::Ipv4Addr;
 use std::sync::{Arc, Mutex};

@@ -14,11 +14,7 @@ Network QoS reads Model priorities and download deadlines, chooses allocation
 targets, and applies per-flow limits through the Linux kernel. These are control
 targets, not guarantees of actual throughput or packet latency.
 
-The Simulator example (separate follow-up PR) compares
-**four Model types**: emergency location, video call, video streaming and map
-download. Enabling all four deploys 16 sender/receiver Models across Original and
-QoS branches, plus one externally created wireless Simulator Pod. Four is the
-example's Model-type count, not the product's maximum supported Model count.
+<!-- TODO: add the example link once the separate example repository exists. -->
 
 ## How It Works
 
@@ -30,8 +26,7 @@ example's Model-type count, not the product's maximum supported Model count.
 The Model declares requirements; ActionController owns registration and
 removal around workload lifecycle. An external reporter supplies offered demand,
 received bytes and remaining time. QoS Manager calculates targets within the
-operator's network budget and applies kernel settings. The Web observes these
-results rather than making the product's allocation decisions.
+operator's network budget and applies kernel settings.
 
 ## Configuration
 
@@ -77,10 +72,9 @@ spec:
   Downlink is shaped on the WAN bridge (destination = Model WAN IP). Uplink is shaped on the `uplink` interface; because the modem path applies source NAT, packets are classified before NAT with iptables `CLASSIFY` (source = Model WAN IP).
 - `wanQoS` sets the level and bandwidth inside the WAN; when omitted the Model is registered as BestEffort. Non-WAN Networks (e.g. legacy `dummy`) keep the existing path without QoS.
 - QoS is a deployment property, so Model YAML is unchanged and no QoS Policy document or Package policy reference is created.
-- `targetBandwidthMbps: 80` caps demand and does not reserve 80 Mbps. `downloadTargetBytes` is the 500-MB completion goal.
-
 - `minBandwidthMbps`: optional within-level reservation, default 0; lower-level minima without preemption of higher-level demand
-- `targetBandwidthMbps`: optional approved demand ceiling; unknown demand without a ceiling: saturated demand
+- `targetBandwidthMbps`: optional approved demand ceiling, not a reservation (e.g. `80` caps demand and does not reserve 80 Mbps); unknown demand without a ceiling: saturated demand
+- `downloadTargetBytes`: completion goal size (e.g. 500 MB)
 - Omitted `qos`: **allocated at the BestEffort level**; omitting QoS never lowers a Model's priority
 - `level`: one of Emergency, Realtime, Deadline, BestEffort; there is no separate `None` level
 

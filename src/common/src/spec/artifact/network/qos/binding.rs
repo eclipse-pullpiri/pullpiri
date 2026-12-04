@@ -3,7 +3,7 @@
 * SPDX-License-Identifier: Apache-2.0
 */
 //! Model bandwidth requirements, independent of stored Policy resources.
-use crate::qos_network::types::{Direction, ModelQos};
+use crate::spec::artifact::network::qos::types::{Direction, ModelQos};
 use crate::spec::artifact::network::WanNetwork;
 use serde::{Deserialize, Serialize};
 
@@ -35,7 +35,7 @@ impl ModelRegistration {
             return Err("Invalid model/node identity".into());
         }
         self.qos.validate()?;
-        if self.qos.level == crate::qos_network::types::QosLevel::Deadline
+        if self.qos.level == crate::spec::artifact::network::qos::types::QosLevel::Deadline
             && self.qos.target_bytes.is_none()
         {
             return Err(
@@ -65,9 +65,9 @@ mod tests {
         r.node = "bad/node".into();
         assert!(r.validate().is_err());
         r.node = "HPC".into();
-        r.qos.level = crate::qos_network::types::QosLevel::Deadline;
+        r.qos.level = crate::spec::artifact::network::qos::types::QosLevel::Deadline;
         assert!(r.validate().is_err(), "Deadline needs downloadTargetBytes");
-        r.qos.level = crate::qos_network::types::QosLevel::Emergency;
+        r.qos.level = crate::spec::artifact::network::qos::types::QosLevel::Emergency;
         r.network.budget_mbps = 0;
         assert!(r.validate().is_err());
         assert!(

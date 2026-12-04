@@ -4,7 +4,7 @@
 */
 //! Compute Deadline rates from raw application observations without simulator configuration.
 use crate::allocation::{BandwidthRequest, PACKET_OVERHEAD_ALLOWANCE};
-use common::qos_network::types::{Direction, QosLevel};
+use common::spec::artifact::network::qos::types::{Direction, QosLevel};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -101,7 +101,7 @@ impl ObservationBatch {
         }
         let mut names = std::collections::BTreeSet::new();
         for a in &self.applications {
-            if !common::qos_network::binding::identifier(&a.model_id)
+            if !common::spec::artifact::network::qos::binding::identifier(&a.model_id)
                 || !names.insert(&a.model_id)
                 || !a.offered_mbps.is_finite()
                 || !(0.0..=1_000_000.0).contains(&a.offered_mbps)

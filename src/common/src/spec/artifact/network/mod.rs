@@ -5,6 +5,8 @@
 use super::Artifact;
 use super::Network;
 
+pub mod qos;
+
 impl Artifact for Network {
     fn get_name(&self) -> String {
         self.metadata.name.clone()

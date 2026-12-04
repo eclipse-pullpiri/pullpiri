@@ -227,19 +227,15 @@ impl ActionControllerManager {
         let model_name = model_info.get_name();
         let model_node = model_info.get_node();
         let pod = common::kvstore::get(&format!("{}/{}", KVSTORE_POD_PREFIX, model_name)).await?;
-        let model_value: serde_json::Value = serde_yaml::from_str(&pod)?; // Reload the authoritative Model only for Pods carrying a QoS marker.
-        let has_qos = model_value["metadata"]["annotations"]["io.pullpiri.qos"].is_string();
-        let qos_model = if has_qos {
-            let model_yaml = common::kvstore::get(&format!("Model/{}", model_name)).await?;
-            Some(serde_yaml::from_str::<common::spec::artifact::Model>(&model_yaml)?)
-        } else { None };
-        // Validate Model QoS before launch without a QoS Policy dependency.
-        let registration = if action == "launch" {
-            match qos_model.as_ref() {
-                Some(model) => crate::qos_network_lifecycle::prepare(model, &model_node).await?,
-                None => None,
+        // WAN QoS applies only to Models whose `resources.network` names a `type: wan` Network.
+        let wan_network = crate::qos_network_lifecycle::wan_network(model_info).await?;
+        let has_qos = wan_network.is_some();
+        let registrations = match (&wan_network, action) {
+            (Some(network), "launch") => {
+                crate::qos_network_lifecycle::registrations(model_info, network)?
             }
-        } else { None };
+            _ => Vec::new(),
+        };
 
         // Inject annotations into pod YAML for tracking
         let mut pod_with_annotations = self.inject_pod_annotations(
@@ -270,14 +266,32 @@ impl ActionControllerManager {
                 self.start_workload(&pod_with_annotations, &model_node, node_type)
                     .await?;
                 // Stop the workload if QoS registration fails after launch.
-                if let Some(registration) = &registration {
-                    if let Err(error) = crate::qos_network_lifecycle::register(registration).await.map_err(|e|e.to_string()) {
-                        let rollback = self.stop_workload(&pod_with_annotations, &model_node, node_type).await;
-                        return Err(format!("QoS registration failed: {error}; workload rollback: {rollback:?}").into());
+                for registration in &registrations {
+                    if let Err(error) = crate::qos_network_lifecycle::register(registration)
+                        .await
+                        .map_err(|e| e.to_string())
+                    {
+                        // Release any direction already registered, then stop the workload.
+                        if let Err(e) = crate::qos_network_lifecycle::remove(&model_name).await {
+                            logd!(
+                                5,
+                                "QoS release during rollback failed: {}: {}",
+                                model_name,
+                                e
+                            );
+                        }
+                        let rollback = self
+                            .stop_workload(&pod_with_annotations, &model_node, node_type)
+                            .await;
+                        return Err(format!(
+                            "QoS registration failed: {error}; workload rollback: {rollback:?}"
+                        )
+                        .into());
                     }
                 }
 
-                if network_str.is_some() && node_str.is_some() {
+                // WAN Networks are owned by the QoS Manager; never forward them as a vehicle-network setup request.
+                if !has_qos && network_str.is_some() && node_str.is_some() {
                     request_network_pod(
                         node_str.clone().unwrap(),
                         scenario_name.to_string(),
@@ -292,7 +306,12 @@ impl ActionControllerManager {
             "terminate" => {
                 self.stop_workload(&pod_with_annotations, &model_node, node_type)
                     .await?;
-                if has_qos { crate::qos_network_lifecycle::remove(&model_name).await?; } // Release QoS state after workload termination.
+                // Workload is already stopped; report QoS release failure distinctly so terminate can be retried.
+                if has_qos {
+                    if let Err(error) = crate::qos_network_lifecycle::remove(&model_name).await {
+                        return Err(format!("Workload '{model_name}' stopped, but QoS release failed: {error}; retry terminate to release QoS").into());
+                    }
+                }
             }
             "update" | "rollback" => {
                 self.restart_workload(&pod_with_annotations, &model_node, node_type)

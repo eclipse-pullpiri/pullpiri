@@ -1,6 +1,6 @@
 # qos-network-check
 
-[한국어](README_KR.md)
+[한국어](README_KO.md)
 
 Product-only sanity check for Pullpiri QoS network management. It needs no Simulator, only a running
 Pullpiri node (API Server, ActionController, NodeAgent) and the QoS Manager.

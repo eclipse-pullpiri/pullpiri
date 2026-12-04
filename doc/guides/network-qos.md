@@ -5,7 +5,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # Network QoS
 
-- [한국어](network-qos_KR.md)
+- [한국어](network-qos_KO.md)
 
 ## Overview
 

@@ -115,7 +115,7 @@ nav:
   - Guides:
       - Getting Started: guides/getting-started.md
       - Network QoS: guides/network-qos.md
-      - Network QoS (한국어): guides/network-qos_KR.md
+      - Network QoS (한국어): guides/network-qos_KO.md
 
 # ------------------------------------------------------------------------------
 # Extras

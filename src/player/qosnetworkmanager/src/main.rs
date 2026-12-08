@@ -2,10 +2,11 @@
 * SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
 * SPDX-License-Identifier: Apache-2.0
 */
-//! QoS Manager: attaches Models to their `type: wan` Network and shapes traffic per Model WAN IP,
+//! QoS Manager: attaches Models to their `networkType: wan` Network and shapes traffic per Model WAN IP,
 //! with independent Downlink (WAN bridge) and Uplink (modem interface) lanes.
 mod allocation;
 mod observation;
+mod podman_guard;
 mod rpc;
 mod tc;
 mod wan;
@@ -42,23 +43,13 @@ impl ModelRegistration {
         if !identifier(&self.bridge) {
             return Err("Invalid WAN bridge interface".into());
         }
-        if self.qos.min_bandwidth_mbps > self.budget_limit() {
-            return Err("Model minimum exceeds WAN budget".into());
-        }
         Ok(())
-    }
-    /// Approved budget of this registration's direction.
-    pub(crate) fn budget_limit(&self) -> u32 {
-        match self.direction {
-            Direction::Downlink => self.network.budget_mbps,
-            Direction::Uplink => self.network.uplink_mbps.unwrap_or(0),
-        }
     }
     /// Egress device shaped for this direction: WAN bridge (Downlink) or modem uplink (Uplink).
     pub(crate) fn device(&self) -> &str {
         match self.direction {
             Direction::Downlink => &self.bridge,
-            Direction::Uplink => &self.network.uplink,
+            Direction::Uplink => &self.network.wan_if,
         }
     }
     /// PRIO qdisc major handle per direction.
@@ -156,7 +147,12 @@ impl Lane {
             observation = None;
             json!({"allocations":[]})
         } else {
-            let budget = capacity_budget(&old).unwrap_or(old.budget_limit());
+            // Releasing must not depend on a live observation: reuse the last applied budget (or the 1 Mbps floor).
+            let budget = capacity_budget(&old).unwrap_or_else(|_| {
+                self.snapshot["policy"]["budgetMbps"]
+                    .as_u64()
+                    .map_or(1, |b| b as u32)
+            });
             let plan = apply(
                 &next,
                 observation.as_ref(),

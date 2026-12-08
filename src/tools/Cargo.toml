@@ -8,7 +8,8 @@ resolver = "2"
 members = [
     "idl2rs",
     "rocksdb-inspector",
-    "pirictl"
+    "pirictl",
+    "qos-network-client"
 ]
 
 [workspace.dependencies]

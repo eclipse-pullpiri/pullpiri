@@ -227,7 +227,7 @@ impl ActionControllerManager {
         let model_name = model_info.get_name();
         let model_node = model_info.get_node();
         let pod = common::kvstore::get(&format!("{}/{}", KVSTORE_POD_PREFIX, model_name)).await?;
-        // WAN QoS applies only to Models whose `resources.network` names a `type: wan` Network.
+        // WAN QoS applies only to Models whose `resources.network` names a `networkType: wan` Network.
         let wan_network = crate::qos_network_lifecycle::wan_network(model_info).await?;
         let has_qos = wan_network.is_some();
         let registrations = match (&wan_network, action) {

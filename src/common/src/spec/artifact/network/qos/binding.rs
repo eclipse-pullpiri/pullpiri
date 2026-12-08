@@ -44,32 +44,26 @@ impl ModelRegistration {
             );
         }
         self.network.validate()?;
-        if self.direction == Direction::Uplink && self.network.uplink_mbps.is_none() {
-            return Err("Uplink QoS requires uplinkMbps on the WAN Network".into());
-        }
         Ok(())
     }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
-    const WAN: &str = r#""network":{"name":"cellular-wan","uplink":"wwan0","subnet":"10.200.0.0/24","gateway":"10.200.0.1","budgetMbps":100}"#;
+    const WAN: &str = r#""network":{"name":"pullpiri-wan-wwan0","wanIf":"wwan0"}"#;
     #[test]
-    fn registration_carries_validated_wan_network_without_port() {
+    fn registration_carries_validated_wan_network() {
         let mut r: ModelRegistration = serde_json::from_str(&format!(r#"{{"modelId":"app","node":"HPC","qos":{{"level":"Emergency","targetBandwidthMbps":7}},{WAN}}}"#)).unwrap();
         assert!(r.validate().is_ok());
-        assert!(serde_json::to_value(&r)
-            .unwrap()
-            .get("policyName")
-            .is_none());
         r.node = "bad/node".into();
         assert!(r.validate().is_err());
         r.node = "HPC".into();
         r.qos.level = crate::spec::artifact::network::qos::types::QosLevel::Deadline;
         assert!(r.validate().is_err(), "Deadline needs downloadTargetBytes");
         r.qos.level = crate::spec::artifact::network::qos::types::QosLevel::Emergency;
-        r.network.budget_mbps = 0;
+        r.network.wan_if = "bad/if".into();
         assert!(r.validate().is_err());
+        r.network.wan_if = "wwan0".into();
         assert!(
             serde_json::from_str::<ModelRegistration>(
                 r#"{"modelId":"app","node":"HPC","qos":{"level":"Emergency"}}"#
@@ -77,10 +71,7 @@ mod tests {
             .is_err(),
             "network is required"
         );
-        r.network.budget_mbps = 100;
         r.direction = Direction::Uplink;
-        assert!(r.validate().is_err(), "uplink needs uplinkMbps");
-        r.network.uplink_mbps = Some(20);
-        assert!(r.validate().is_ok());
+        assert!(r.validate().is_ok(), "capacity is observed, not declared");
     }
 }

@@ -2,13 +2,16 @@
 * SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
 * SPDX-License-Identifier: Apache-2.0
 */
-//! Attach Models to a `type: wan` Podman network through the restricted Podman gateway.
-//! The gateway only allows container/network inspection and network create/connect/disconnect,
-//! so this module can never create or delete workloads (NodeAgent keeps that role).
+//! Attach Models to a `networkType: wan` Podman network.
+//! Every Podman call passes `podman_guard`, which only allows container/network inspection and
+//! network create/connect/disconnect, so this module can never create or delete workloads
+//! (NodeAgent keeps that role).
+use crate::podman_guard::{allowed, create_allowed};
 use common::spec::artifact::network::qos::binding::ModelRegistration;
 use common::spec::artifact::network::WanNetwork;
 use serde_json::{json, Value};
 use std::io::{Read, Write};
+use std::net::Ipv4Addr;
 use std::os::unix::net::UnixStream;
 use std::process::Command;
 use std::time::Duration;
@@ -16,8 +19,7 @@ use std::time::Duration;
 const API: &str = "/v4.0.0/libpod";
 
 fn socket() -> String {
-    std::env::var("PULLPIRI_QOS_PODMAN_SOCKET")
-        .unwrap_or_else(|_| "/run/pullpiri-qos/podman-gateway.sock".into())
+    std::env::var("PULLPIRI_QOS_PODMAN_SOCKET").unwrap_or_else(|_| "/run/podman/podman.sock".into())
 }
 
 /// Decodes an HTTP chunked body.
@@ -39,8 +41,20 @@ pub fn decode_chunked(body: &[u8]) -> Vec<u8> {
 }
 
 fn request(method: &str, path: &str, body: Option<&Value>) -> Result<(u16, Value), String> {
+    let target = format!("{API}{path}");
+    let creating = path
+        .split('?')
+        .next()
+        .unwrap_or("")
+        .ends_with("/networks/create");
+    let body_bytes = body.map(|b| b.to_string().into_bytes()).unwrap_or_default();
+    if !allowed(method, &target) || (creating && !create_allowed(&body_bytes)) {
+        return Err(format!(
+            "Podman request rejected by the QoS allow list: {method} {path}"
+        ));
+    }
     let mut stream =
-        UnixStream::connect(socket()).map_err(|e| format!("Podman gateway unavailable: {e}"))?;
+        UnixStream::connect(socket()).map_err(|e| format!("Podman socket unavailable: {e}"))?;
     stream
         .set_read_timeout(Some(Duration::from_secs(30)))
         .map_err(|e| e.to_string())?;
@@ -87,28 +101,39 @@ fn ok(status: u16, value: &Value, what: &str) -> Result<(), String> {
     }
 }
 
-/// Creates the WAN Podman network if missing and returns its host bridge interface.
-pub fn ensure_network(wan: &WanNetwork) -> Result<String, String> {
+/// Host bridge of the WAN Podman network and the gateway Podman assigned to it.
+pub struct WanBridge {
+    pub interface: String,
+    pub gateway: String,
+}
+
+/// Creates the WAN Podman network if missing (Podman picks a free subnet) and reads back its bridge
+/// interface and IPv4 gateway. The gateway is where Models send Internet traffic.
+pub fn ensure_network(wan: &WanNetwork) -> Result<WanBridge, String> {
     let (mut status, mut value) = request("GET", &format!("/networks/{}/json", wan.name), None)?;
     if status == 404 {
-        let body = json!({"name": wan.name, "driver": "bridge",
-            "subnets": [{"subnet": wan.subnet, "gateway": wan.gateway}]});
+        let body = json!({"name": wan.name, "driver": "bridge"});
         let (created, reply) = request("POST", "/networks/create", Some(&body))?;
         ok(created, &reply, "WAN network create")?;
         (status, value) = request("GET", &format!("/networks/{}/json", wan.name), None)?;
     }
     ok(status, &value, "WAN network inspect")?;
-    let subnets = value["subnets"].as_array().cloned().unwrap_or_default();
-    if !subnets.iter().any(|s| s["subnet"] == wan.subnet.as_str()) {
-        return Err(format!(
-            "Existing Podman network '{}' does not match the WAN subnet",
-            wan.name
-        ));
-    }
-    value["network_interface"]
+    let gateway = value["subnets"]
+        .as_array()
+        .and_then(|subnets| {
+            subnets.iter().find_map(|s| {
+                s["gateway"]
+                    .as_str()
+                    .filter(|g| g.parse::<Ipv4Addr>().is_ok())
+            })
+        })
+        .map(String::from)
+        .ok_or("WAN network has no IPv4 gateway")?;
+    let interface = value["network_interface"]
         .as_str()
         .map(String::from)
-        .ok_or_else(|| "WAN bridge interface unknown".into())
+        .ok_or("WAN bridge interface unknown")?;
+    Ok(WanBridge { interface, gateway })
 }
 struct Container {
     id: String,
@@ -189,7 +214,7 @@ pub struct Attachment {
 /// Ensures the Model is connected to its WAN network with WAN as the default route; idempotent.
 /// `wait` polls briefly for a container that NodeAgent is still starting (registration path only).
 pub fn attach(r: &ModelRegistration, wait: bool) -> Result<Attachment, String> {
-    let bridge = ensure_network(&r.network)?;
+    let wan = ensure_network(&r.network)?;
     let mut found = None;
     for _ in 0..if wait { 40 } else { 1 } {
         found = find_container(&r.model_id, &r.network)?;
@@ -213,8 +238,11 @@ pub fn attach(r: &ModelRegistration, wait: bool) -> Result<Attachment, String> {
     let ip = container
         .wan_ip
         .ok_or("Model has no WAN IP after connect")?;
-    route_default_via_wan(container.pid, &r.network.gateway)?;
-    Ok(Attachment { ip, bridge })
+    route_default_via_wan(container.pid, &wan.gateway)?;
+    Ok(Attachment {
+        ip,
+        bridge: wan.interface,
+    })
 }
 
 /// Disconnects the Model from WAN; a container that is already gone is not an error.

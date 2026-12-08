@@ -18,22 +18,30 @@ impl Network {
         &self.spec
     }
 
-    /// Returns the validated WAN definition when this Network is `type: wan`.
-    /// Other Network types (including legacy `dummy`-only specs) return `Ok(None)`.
+    /// WAN QoS declared on this Network (`spec.wanQoS`); `None` means BestEffort for a WAN Network.
+    pub fn get_wan_qos(&self) -> Option<qos::types::WanQos> {
+        self.spec.as_ref().and_then(|s| s.wan_qos.clone())
+    }
+
+    /// Returns the validated WAN link when this Network is `networkType: wan`.
+    /// Other Network types (including `dummy`-only specs) return `Ok(None)`.
+    /// The link is identified by the WAN interface (`wanIf`), not by the artifact name, so several Networks
+    /// (one per Model, each with its own `wanQoS`) can describe the same WAN.
     pub fn get_wan(&self) -> Result<Option<WanNetwork>, String> {
         let Some(spec) = &self.spec else {
             return Ok(None);
         };
-        if spec.r#type.as_deref() != Some(NETWORK_TYPE_WAN) {
+        if spec.network_type.as_deref() != Some(NETWORK_TYPE_WAN) {
+            if spec.wan_qos.is_some() {
+                return Err("wanQoS requires networkType: wan".into());
+            }
             return Ok(None);
         }
+        let wan_if = spec.wan_if.clone().ok_or("WAN Network requires wanIf")?;
         let wan = WanNetwork {
-            name: self.metadata.name.clone(),
-            uplink: spec.uplink.clone().ok_or("WAN Network requires uplink")?,
-            subnet: spec.subnet.clone().ok_or("WAN Network requires subnet")?,
-            gateway: spec.gateway.clone().ok_or("WAN Network requires gateway")?,
-            budget_mbps: spec.budget_mbps.ok_or("WAN Network requires budgetMbps")?,
-            uplink_mbps: spec.uplink_mbps,
+            // Podman network shared by every Model on this link; Podman picks its addressing.
+            name: format!("pullpiri-wan-{wan_if}"),
+            wan_if,
         };
         wan.validate()?;
         Ok(Some(wan))
@@ -49,18 +57,13 @@ pub struct NetworkSpec {
     dummy: Option<String>,
     /// `wan` selects a vehicle-external (modem/cellular/Internet) network managed by the QoS Manager.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    r#type: Option<String>,
+    network_type: Option<String>,
+    /// Modem-side interface that carries the WAN traffic (for example `wwan0`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    uplink: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    subnet: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    gateway: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    budget_mbps: Option<u32>,
-    /// Uplink (Model -> Internet) budget; required only when a Model declares uplink QoS.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    uplink_mbps: Option<u32>,
+    wan_if: Option<String>,
+    /// QoS of the Model that references this Network (level and bandwidth inside the WAN).
+    #[serde(default, rename = "wanQoS", skip_serializing_if = "Option::is_none")]
+    wan_qos: Option<qos::types::WanQos>,
 }
 
 impl NetworkSpec {
@@ -74,13 +77,7 @@ impl NetworkSpec {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct WanNetwork {
     pub name: String,
-    pub uplink: String,
-    pub subnet: String,
-    pub gateway: String,
-    /// Downlink budget.
-    pub budget_mbps: u32,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub uplink_mbps: Option<u32>,
+    pub wan_if: String,
 }
 
 impl WanNetwork {
@@ -91,33 +88,9 @@ impl WanNetwork {
                 && v.bytes()
                     .all(|c| c.is_ascii_alphanumeric() || b"_.-".contains(&c))
         };
-        if !id(&self.name) || !id(&self.uplink) {
-            return Err("WAN Network name/uplink must be 1..64 safe characters".into());
-        }
-        let (address, prefix) = self
-            .subnet
-            .split_once('/')
-            .ok_or("WAN subnet must be IPv4 CIDR")?;
-        let address: std::net::Ipv4Addr = address
-            .parse()
-            .map_err(|_| "WAN subnet must be IPv4 CIDR")?;
-        let prefix: u32 = prefix.parse().map_err(|_| "WAN subnet prefix invalid")?;
-        if !(8..=30).contains(&prefix) {
-            return Err("WAN subnet prefix must be 8..30".into());
-        }
-        let gateway: std::net::Ipv4Addr = self
-            .gateway
-            .parse()
-            .map_err(|_| "WAN gateway must be IPv4")?;
-        let mask = u32::MAX << (32 - prefix);
-        if u32::from(address) & mask != u32::from(gateway) & mask {
-            return Err("WAN gateway must be inside the subnet".into());
-        }
-        if !(1..=10000).contains(&self.budget_mbps) {
-            return Err("WAN budgetMbps must be 1..10000".into());
-        }
-        if self.uplink_mbps.is_some_and(|v| !(1..=10000).contains(&v)) {
-            return Err("WAN uplinkMbps must be 1..10000".into());
+        // Linux interface names are at most 15 characters.
+        if !id(&self.name) || !id(&self.wan_if) || self.wan_if.len() > 15 {
+            return Err("WAN Network name/wanIf must be safe characters (wanIf at most 15)".into());
         }
         Ok(())
     }
@@ -130,44 +103,52 @@ mod tests {
     use crate::spec::MetaData;
 
     #[test]
-    fn wan_network_is_parsed_validated_and_legacy_dummy_is_kept() {
-        let yaml = "apiVersion: v1\nkind: Network\nmetadata: {name: cellular-wan}\nspec:\n  type: wan\n  uplink: wwan0\n  subnet: 10.200.0.0/24\n  gateway: 10.200.0.1\n  budgetMbps: 100\n";
+    fn wan_network_is_parsed_validated_and_dummy_is_kept() {
+        let yaml = "apiVersion: v1\nkind: Network\nmetadata: {name: my-network-app-receive}\nspec:\n  networkType: wan\n  wanIf: wwan0\n";
         let network: Network = serde_yaml::from_str(yaml).unwrap();
         let wan = network.get_wan().unwrap().unwrap();
         assert_eq!(
-            (
-                wan.name.as_str(),
-                wan.uplink.as_str(),
-                wan.budget_mbps,
-                wan.uplink_mbps
-            ),
-            ("cellular-wan", "wwan0", 100, None)
+            (wan.name.as_str(), wan.wan_if.as_str()),
+            ("pullpiri-wan-wwan0", "wwan0")
         );
-        let up: Network = serde_yaml::from_str(
-            &yaml.replace("budgetMbps: 100", "budgetMbps: 100\n  uplinkMbps: 20"),
+        // Several Networks (one per Model) with different QoS describe the same link.
+        let with_qos: Network = serde_yaml::from_str(&format!(
+            "{yaml}  wanQoS: {{level: Realtime, targetBandwidthMbps: 15}}\n"
+        ))
+        .unwrap();
+        assert_eq!(with_qos.get_wan().unwrap().unwrap(), wan);
+        assert_eq!(
+            with_qos
+                .get_wan_qos()
+                .unwrap()
+                .downlink
+                .unwrap()
+                .target_bandwidth_mbps,
+            Some(15)
+        );
+        assert!(network.get_wan_qos().is_none());
+        // wanQoS on a non-WAN Network is a mistake, not a silent no-op.
+        let bad: Network = serde_yaml::from_str(
+            "apiVersion: v1\nkind: Network\nmetadata: {name: n}\nspec: {dummy: x, wanQoS: {level: Realtime}}\n",
         )
         .unwrap();
-        assert_eq!(up.get_wan().unwrap().unwrap().uplink_mbps, Some(20));
-        let legacy: Network = serde_yaml::from_str(
+        assert!(bad.get_wan().is_err());
+        let dummy: Network = serde_yaml::from_str(
             "apiVersion: v1\nkind: Network\nmetadata: {name: net1}\nspec: {dummy: x}\n",
         )
         .unwrap();
-        assert!(legacy.get_wan().unwrap().is_none());
+        assert!(dummy.get_wan().unwrap().is_none());
         assert_eq!(
-            legacy.get_spec().as_ref().unwrap().get_network(),
+            dummy.get_spec().as_ref().unwrap().get_network(),
             &Some("x".to_string())
         );
-        for (from, to) in [
-            ("  budgetMbps: 100\n", ""),
-            ("10.200.0.1", "10.9.0.1"),
-            ("/24", "/31"),
-            ("budgetMbps: 100", "budgetMbps: 0"),
-            ("wwan0", "bad/if"),
-            ("budgetMbps: 100", "budgetMbps: 100\n  uplinkMbps: 0"),
-        ] {
-            let network: Network = serde_yaml::from_str(&yaml.replace(from, to)).unwrap();
-            assert!(network.get_wan().is_err(), "{to}");
+        for from_to in [("wwan0", "bad/if"), ("wwan0", "a-very-long-interface")] {
+            let network: Network =
+                serde_yaml::from_str(&yaml.replace(from_to.0, from_to.1)).unwrap();
+            assert!(network.get_wan().is_err(), "{}", from_to.1);
         }
+        let missing: Network = serde_yaml::from_str(&yaml.replace("  wanIf: wwan0\n", "")).unwrap();
+        assert!(missing.get_wan().is_err());
     }
 
     // Helper function to create a test Network instance

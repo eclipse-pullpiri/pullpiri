@@ -77,8 +77,8 @@ pub enum Direction {
     Uplink,
 }
 
-/// Package `models[].wanQoS`: one level shared by both directions, with per-direction bandwidth.
-/// The legacy flat form (`{level, targetBandwidthMbps, downloadTargetBytes}`) is read as Downlink.
+/// `spec.wanQoS` of a `kind: Network`: one level shared by both directions, with per-direction bandwidth.
+/// The flat form (`{level, targetBandwidthMbps, downloadTargetBytes}`) is read as Downlink.
 #[derive(Clone, Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct WanQos {

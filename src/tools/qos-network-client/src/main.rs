@@ -2,14 +2,8 @@
 * SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
 * SPDX-License-Identifier: Apache-2.0
 */
-//! Provide observation and state commands without exposing workload lifecycle control.
-// Reuse the manager observation schema without a separate library crate.
-#[allow(dead_code)]
-#[path = "allocation.rs"]
-mod allocation;
-#[allow(dead_code)]
-#[path = "observation.rs"]
-mod observation;
+//! Query the QoS Manager state or report observations over the loopback RPC.
+//! The Manager validates every observation batch; this tool only checks that stdin is JSON.
 
 // Use the async runtime for node-local RPC calls.
 #[tokio::main]
@@ -42,7 +36,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         if raw.len() > 65536 {
             return Err("Observation batch exceeds 64 KiB".into());
         }
-        let _: observation::ObservationBatch = serde_json::from_str(&raw)?;
+        serde_json::from_str::<serde_json::Value>(&raw)?;
         c.report_observations(common::qosnetwork::ObservationBatch { json: raw })
             .await?
             .into_inner()

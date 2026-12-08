@@ -19,16 +19,8 @@ common = { workspace = true }
 [dev-dependencies]
 serde_yaml = "0.9"
 
-# QoS Manager is src/main.rs; helper executables keep their existing names.
+# QoS Manager is src/main.rs (the only executable of this crate).
 [[bin]]
 name = "qos-network-manager"
 path = "src/main.rs"
-
-[[bin]]
-name = "qos-podman-gateway"
-path = "src/gateway.rs"
-
-[[bin]]
-name = "qos-network-client"
-path = "src/client.rs"
 

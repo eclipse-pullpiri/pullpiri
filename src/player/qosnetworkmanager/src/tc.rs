@@ -82,17 +82,17 @@ pub(crate) fn requests(
         })
         .collect()
 }
-// Use operator-provided capacity capped by the manager budget, not simulator internals.
+// Budget = the link capacity reported over the last second (CurrentBudgetMbps).
+// Observations older than 10 s are treated as out of service and rejected.
 pub(crate) fn capacity_budget(r: &ModelRegistration) -> Result<u32, String> {
-    let limit = r.budget_limit();
-    let Ok(path) = std::env::var("PULLPIRI_QOS_CAPACITY_FILE") else {
-        return Ok(limit);
-    };
+    let path = std::env::var("PULLPIRI_QOS_CAPACITY_FILE").map_err(|_| {
+        "PULLPIRI_QOS_CAPACITY_FILE is required: link capacity is observed, not declared"
+    })?;
     let raw = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
     let value: Value = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
     // Each direction reads its own capacity observation.
     let key = match r.direction {
-        Direction::Downlink => "capacityMbps",
+        Direction::Downlink => "downlinkCapacityMbps",
         Direction::Uplink => "uplinkCapacityMbps",
     };
     // No cross-direction fallback: an Uplink budget must never be derived from the Downlink observation.
@@ -107,11 +107,11 @@ pub(crate) fn capacity_budget(r: &ModelRegistration) -> Result<u32, String> {
         .duration_since(std::time::UNIX_EPOCH)
         .map_err(|e| e.to_string())?
         .as_millis() as u64;
-    if observed > now + 1000 || now.saturating_sub(observed) > 5000 {
+    if observed > now + 1000 || now.saturating_sub(observed) > 10000 {
         return Err("Stale capacity observation".into());
     }
     // Leave link-disconnection handling to the capacity provider and use a positive kernel budget.
-    Ok((capacity as u32).min(limit).max(1))
+    Ok((capacity as u32).max(1))
 }
 // Share of the budget kept for traffic without a registration (Uplink only; Downlink leftovers already remain).
 pub(crate) fn unclassified_reserve(direction: Direction, budget: u32) -> u32 {
@@ -547,13 +547,14 @@ pub(crate) fn uplink_classifiers(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use common::spec::artifact::network::qos::binding::ModelRegistration as ModelRequirements;
     fn fixture(name: &str, level: &str, minimum: u32, port: u16) -> ModelRegistration {
         ModelRegistration {
             requirements: serde_json::from_value(json!({"modelId":name,"node":"HPC",
                 "qos":{"level":level,"minBandwidthMbps":minimum},
-                "network":{"name":"cellular-wan","uplink":"wwan0","subnet":"10.200.0.0/24","gateway":"10.200.0.1","budgetMbps":100}})).unwrap(),
-            ip: Ipv4Addr::new(10,200,0,(port%250) as u8), bridge: "cni-podman1".into(),
+                "network":{"name":"pullpiri-wan-wwan0","wanIf":"wwan0"}}))
+            .unwrap(),
+            ip: Ipv4Addr::new(10, 200, 0, (port % 250) as u8),
+            bridge: "cni-podman1".into(),
         }
     }
     #[test]
@@ -607,10 +608,8 @@ mod tests {
         assert_eq!(compacted["other"], 3);
     }
     #[test]
-    fn manager_validates_own_scope_and_budget() {
-        let mut r = fixture("app", "Emergency", 101, 23101);
-        assert!(r.validate().is_err());
-        r.requirements.qos.min_bandwidth_mbps = 0;
+    fn manager_validates_own_scope() {
+        let mut r = fixture("app", "Emergency", 0, 23101);
         assert!(r.validate().is_ok());
         r.bridge = "bad/interface".into();
         assert!(r.validate().is_err());

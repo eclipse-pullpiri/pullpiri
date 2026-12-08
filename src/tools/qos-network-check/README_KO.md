@@ -7,7 +7,7 @@ ActionController, NodeAgent)와 QoS Manager만 있으면 됩니다.
 
 ## 확인 항목
 1. QoS Manager에 연결되고, 유휴 상태이며 오류가 없습니다.
-2. `type: wan` Network의 Model 2개(Emergency, BestEffort)가 **Downlink와 Uplink 양쪽**에 등록됩니다.
+2. `networkType: wan` Network의 Model 2개(Emergency, BestEffort)가 **Downlink와 Uplink 양쪽**에 등록됩니다.
 3. Downlink band가 등급 순서(Emergency가 BestEffort보다 앞)이고, Model마다 WAN IP가 있습니다.
 4. WAN bridge에 Downlink `prio/tbf` 큐와 Model별 IP 분류 규칙이 있습니다.
 5. 모뎀 인터페이스에 Uplink `prio/tbf` 큐와 iptables `CLASSIFY` 규칙이 있습니다.
@@ -15,7 +15,7 @@ ActionController, NodeAgent)와 QoS Manager만 있으면 됩니다.
 
 ## 실행
 ```bash
-sudo env PULLPIRI_QOS_CLIENT=$REPO/src/target/debug/qos-network-client \
+sudo env PULLPIRI_QOS_CLIENT=$REPO/src/tools/target/debug/qos-network-client \
   python3 src/tools/qos-network-check/qos_network_check.py
 ```
 종료 코드 0은 모든 확인이 통과했다는 뜻입니다. 모뎀 인터페이스 역할의 시험용 veth(`qoschk-up`)와 Podman 네트워크

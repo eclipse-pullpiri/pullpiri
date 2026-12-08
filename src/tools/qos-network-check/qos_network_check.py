@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Product-only sanity check for Pullpiri QoS network management (no Simulator needed).
 
-Deploys two Models on a `type: wan` Network through the Artifact API, then verifies the
+Deploys two Models on a `networkType: wan` Network through the Artifact API, then verifies the
 registration, WAN attachment, Downlink/Uplink kernel queues and a clean release.
 Run as root on the node that hosts the QoS Manager (tc, iptables and podman are inspected).
 """
@@ -19,7 +19,9 @@ from pathlib import Path
 
 import yaml
 
-WAN = {'name': 'qoschk-wan', 'uplink': 'qoschk-up', 'subnet': '10.201.0.0/24', 'gateway': '10.201.0.1'}
+WAN = {'wanIf': 'qoschk-up'}
+# The QoS Manager names the Podman network after the WAN interface, not after the Network artifacts.
+WAN['name'] = 'pullpiri-wan-' + WAN['wanIf']
 MODELS = [('qoschk-emergency', 'Emergency'), ('qoschk-besteffort', 'BestEffort')]
 results = []
 
@@ -44,10 +46,10 @@ def settings():
     return ('127.0.0.1' if ip == '0.0.0.0' else ip), value.get('name', 'HPC')
 
 
-def documents(name, level, node, action, budget):
-    network = {'apiVersion': 'v1', 'kind': 'Network', 'metadata': {'name': WAN['name']},
-               'spec': {'type': 'wan', 'uplink': WAN['uplink'], 'subnet': WAN['subnet'], 'gateway': WAN['gateway'],
-                        'budgetMbps': budget, 'uplinkMbps': budget}}
+def documents(name, level, node, action):
+    network = {'apiVersion': 'v1', 'kind': 'Network', 'metadata': {'name': name},
+               'spec': {'networkType': 'wan', 'wanIf': WAN['wanIf'],
+                        'wanQoS': {'level': level, 'downlink': flow, 'uplink': flow}}}
     flow = {'targetBandwidthMbps': 10}
     return [
         {'apiVersion': 'v1', 'kind': 'Scenario', 'metadata': {'name': name},
@@ -55,8 +57,7 @@ def documents(name, level, node, action, budget):
         network,
         {'apiVersion': 'v1', 'kind': 'Package', 'metadata': {'name': name},
          'spec': {'pattern': [{'type': 'plain'}],
-                  'models': [{'name': name, 'node': node, 'resources': {'volume': None, 'network': WAN['name']},
-                              'wanQoS': {'level': level, 'downlink': flow, 'uplink': flow}}]}},
+                  'models': [{'name': name, 'node': node, 'resources': {'volume': None, 'network': name}}]}},
         {'apiVersion': 'v1', 'kind': 'Model',
          'metadata': {'name': name, 'labels': {'app': 'qos-network-check'},
                       'annotations': {'io.pullpiri.annotations.package-name': name}},
@@ -93,7 +94,7 @@ def wait(predicate, timeout=40):
 def keep_capacity_fresh(path, stop):
     # The QoS Manager rejects an observation older than 5 s; the Simulator normally provides it.
     while not stop.is_set():
-        Path(path).write_text(json.dumps({'capacityMbps': 100, 'uplinkCapacityMbps': 100,
+        Path(path).write_text(json.dumps({'downlinkCapacityMbps': 100, 'uplinkCapacityMbps': 100,
                                           'observedUnixMs': int(time.time() * 1000)}))
         stop.wait(1)
 
@@ -116,7 +117,7 @@ def verify(args, node, endpoint):
                  str(initial.get('error'))):
         return
     for name, level in MODELS:
-        post(endpoint, documents(name, level, node, 'launch', args.budget_mbps))
+        post(endpoint, documents(name, level, node, 'launch'))
     count = lambda s: len((s.get('policy') or {}).get('allocations') or [])
     up_count = lambda s: len(((s.get('uplink') or {}).get('policy') or {}).get('allocations') or [])
     # Each Model registers Downlink then Uplink, so wait until both directions are complete.
@@ -135,28 +136,27 @@ def verify(args, node, endpoint):
     filters = run('tc', 'filter', 'show', 'dev', bridge, 'parent', '7a:', check_rc=False)
     hexes = [''.join(f'{int(p):02x}' for p in ip.split('.')) for ip in ips.values() if ip]
     check('Downlink classifiers match each Model WAN IP', hexes and all(h in filters for h in hexes))
-    tc_up = run('tc', 'qdisc', 'show', 'dev', WAN['uplink'], check_rc=False)
+    tc_up = run('tc', 'qdisc', 'show', 'dev', WAN['wanIf'], check_rc=False)
     check('Uplink prio/TBF queue on the modem interface', 'prio 7b:' in tc_up and 'tbf' in tc_up)
     rules = run('iptables', '-t', 'mangle', '-S', 'POSTROUTING', check_rc=False)
     check('Uplink CLASSIFY rules for both Models', rules.count('pullpiri-qos-uplink') == 2
           and all(ip in rules for ip in ips.values() if ip), f"{rules.count('pullpiri-qos-uplink')} rules")
     levels = dict(MODELS)
     for name, _ in MODELS:
-        post(endpoint, documents(name, levels[name], node, 'terminate', args.budget_mbps))
+        post(endpoint, documents(name, levels[name], node, 'terminate'))
     empty = lambda s: not (s.get('policy') or {}).get('allocations') \
         and not ((s.get('uplink') or {}).get('policy') or {}).get('allocations')
     check('Release: no registrations remain', wait(lambda: (lambda s: s if empty(s) else None)(state(args.client)), 60))
     check('Release: Uplink CLASSIFY rules removed',
           'pullpiri-qos-uplink' not in run('iptables', '-t', 'mangle', '-S', 'POSTROUTING', check_rc=False))
     check('Release: queues removed', 'prio 7a:' not in run('tc', 'qdisc', 'show', 'dev', bridge, check_rc=False)
-          and 'prio 7b:' not in run('tc', 'qdisc', 'show', 'dev', WAN['uplink'], check_rc=False))
+          and 'prio 7b:' not in run('tc', 'qdisc', 'show', 'dev', WAN['wanIf'], check_rc=False))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--client', default=os.environ.get('PULLPIRI_QOS_CLIENT', 'qos-network-client'))
     parser.add_argument('--capacity-file', default='/run/pullpiri-qos/network/capacity.json')
-    parser.add_argument('--budget-mbps', type=int, default=100)
     args = parser.parse_args()
     if os.geteuid() != 0:
         parser.error('root is required to inspect tc, iptables and podman')
@@ -167,9 +167,9 @@ def main():
     created = False
     try:
         # A test veth stands in for the modem interface (no root qdisc, like an unconfigured port).
-        if subprocess.run(['ip', 'link', 'show', WAN['uplink']], capture_output=True).returncode:
-            run('ip', 'link', 'add', WAN['uplink'], 'type', 'veth', 'peer', 'name', 'qoschk-peer')
-            run('ip', 'link', 'set', WAN['uplink'], 'up')
+        if subprocess.run(['ip', 'link', 'show', WAN['wanIf']], capture_output=True).returncode:
+            run('ip', 'link', 'add', WAN['wanIf'], 'type', 'veth', 'peer', 'name', 'qoschk-peer')
+            run('ip', 'link', 'set', WAN['wanIf'], 'up')
             run('ip', 'link', 'set', 'qoschk-peer', 'up')
             created = True
         verify(args, node, endpoint)
@@ -178,7 +178,7 @@ def main():
     finally:
         stop.set()
         if created:
-            subprocess.run(['ip', 'link', 'del', WAN['uplink']], capture_output=True)
+            subprocess.run(['ip', 'link', 'del', WAN['wanIf']], capture_output=True)
         # The QoS Manager creates the WAN network but never deletes it; remove the test network here.
         subprocess.run(['podman', 'network', 'rm', '-f', WAN['name']], capture_output=True)
     print(f"\n{sum(results)}/{len(results)} checks passed")

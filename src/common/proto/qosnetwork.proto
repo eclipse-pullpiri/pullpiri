@@ -1,0 +1,27 @@
+/*
+* SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
+* SPDX-License-Identifier: Apache-2.0
+*/
+syntax = "proto3"; // Separate workload lifecycle from node-local bandwidth enforcement.
+package qosnetwork;
+// ActionController owns registration; observation clients only report observations or read state.
+service QosNetworkConnection {
+  rpc RegisterModel(ModelRegistration) returns (QosState);
+  rpc RemoveModel(ModelRemoval) returns (QosState);
+  rpc GetState(StateRequest) returns (QosState);
+  rpc ReportObservations(ObservationBatch) returns (QosState); // Apply one complete observation cycle to avoid mixed allocation inputs.
+}
+// Use the shared validated registration representation.
+message ModelRegistration {
+  string registration_json = 1;
+}
+// Remove reservations by Model identifier.
+message ModelRemoval {
+  string model_id = 1;
+}
+// Keep state queries separate from configuration changes.
+message StateRequest {}
+// Accept raw progress and time, not externally computed Deadline allocations.
+message ObservationBatch { string json = 1; }
+// Expose policy targets separately from measured throughput.
+message QosState { string json = 1; }

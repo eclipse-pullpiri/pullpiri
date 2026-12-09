@@ -10,6 +10,8 @@ rm -rf /run/pullpirilog
 
 podman pod stop -t 0 pullpiri-player
 podman pod rm -f --ignore pullpiri-player
+# WAN networks created by the optional QoS Manager (pullpiri-wan-<uplink>)
+podman network ls --format '{{.Name}}' | grep '^pullpiri-wan-' | xargs -r podman network rm
 podman pod stop -t 0 pullpiri-server
 podman pod rm -f --ignore pullpiri-server
 

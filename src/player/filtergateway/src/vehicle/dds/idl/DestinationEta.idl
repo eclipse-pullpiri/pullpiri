@@ -1,0 +1,8 @@
+struct DestinationEta {
+	// datatype: double
+	// type: sensor
+	// unit: s
+	// description: Remaining real driving time to the destination.
+
+	double value;
+};

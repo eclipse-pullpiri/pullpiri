@@ -8,6 +8,7 @@ use std::error::Error;
 
 mod grpc;
 mod manager;
+mod qos_network_lifecycle; // Let ActionController own QoS registration and removal.
 mod runtime;
 
 /// Initialize the ActionController component

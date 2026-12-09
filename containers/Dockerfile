@@ -81,6 +81,10 @@ COPY --from=builder /pullpiri/target/release/logservice /pullpiri/
 COPY --from=builder /pullpiri/target/release/actioncontroller /pullpiri/
 COPY --from=builder /pullpiri/target/release/filtergateway /pullpiri/
 COPY --from=builder /pullpiri/target/release/statemanager /pullpiri/
+COPY --from=builder /pullpiri/target/release/qos-network-manager /pullpiri/
+
+# Tools used by the optional WAN QoS Manager (tc, iptables, nsenter)
+RUN apk add --no-cache iproute2 iptables util-linux
 
 # Copy runtime settings
 # COPY ./src/settings.yaml .

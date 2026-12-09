@@ -17,6 +17,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             &[
                 "proto/apiserver.proto",
                 "proto/actioncontroller.proto",
+                "proto/qosnetwork.proto",
                 "proto/filtergateway.proto",
                 "proto/monitoringserver.proto",
                 "proto/policymanager.proto",

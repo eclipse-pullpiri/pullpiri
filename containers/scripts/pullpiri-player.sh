@@ -56,3 +56,26 @@ podman run -d \
   -v /run/pullpirilog/:/run/pullpirilog/ \
   ${CONTAINER_IMAGE} \
   /pullpiri/statemanager
+
+# Optional: WAN QoS Manager (off by default). Enable with: PULLPIRI_QOS=on ./install-pullpiri.sh
+# It needs the Podman socket and host network administration (tc, iptables, Model network namespaces).
+# --pid host is set on the container itself: a pod-level --pid host does not reach containers started with podman run.
+if [[ "${PULLPIRI_QOS:-off}" == "on" ]]; then
+  # Must equal host.name in settings.yaml: ActionController registers Models with that node name.
+  QOS_NODE="${PULLPIRI_QOS_NODE:-$(awk '/^[[:space:]]*name:/ {print $2; exit}' /etc/pullpiri/settings.yaml)}"
+  mkdir -p /run/pullpiri-qos/network
+  podman run -d \
+    --pod pullpiri-player \
+    --name pullpiri-qosnetworkmanager \
+    --pid host \
+    --cap-add NET_ADMIN --cap-add SYS_ADMIN --cap-add SYS_PTRACE \
+    --security-opt label=disable --security-opt apparmor=unconfined \
+    -e PULLPIRI_QOS_NODE="${QOS_NODE}" \
+    -e PULLPIRI_QOS_CAPACITY_FILE=/observations/capacity.json \
+    -e PULLPIRI_QOS_PODMAN_SOCKET=/run/podman/podman.sock \
+    -v /etc/pullpiri/settings.yaml:/etc/pullpiri/settings.yaml:Z \
+    -v /run/pullpiri-qos/network:/observations:ro \
+    -v /run/podman/podman.sock:/run/podman/podman.sock \
+    ${CONTAINER_IMAGE} \
+    /pullpiri/qos-network-manager
+fi

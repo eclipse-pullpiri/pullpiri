@@ -1,0 +1,1619 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Container orchestration platform optimized for automotive environments.
+">
+      
+      
+        <meta name="author" content="Eclipse Pullpiri Contributors">
+      
+      
+        <link rel="canonical" href="https://eclipse-pullpiri.github.io/pullpiri/guides/network-qos_KO/">
+      
+      
+        <link rel="prev" href="../network-qos/">
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+    
+    
+      
+        <title>Network QoS (한국어) - Eclipse Pullpiri</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.ec1eaa64.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#qos" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Eclipse Pullpiri" class="md-header__button md-logo" aria-label="Eclipse Pullpiri" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Eclipse Pullpiri
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Network QoS (한국어)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/eclipse-pullpiri/pullpiri" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    eclipse-pullpiri/pullpiri
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Main
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../why-pullpiri/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Why Pullpiri
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../architecture/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Architecture
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../getting-started/" class="md-tabs__link">
+          
+  
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Eclipse Pullpiri" class="md-nav__button md-logo" aria-label="Eclipse Pullpiri" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Eclipse Pullpiri
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/eclipse-pullpiri/pullpiri" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    eclipse-pullpiri/pullpiri
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Main
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../why-pullpiri/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Why Pullpiri
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../network-qos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Network QoS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Network QoS (한국어)
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Network QoS (한국어)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Overview
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-it-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How It Works
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configuration
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Configuration">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#networknetworktype-wan-package" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Network(networkType: wan)와 Package
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#bandwidth-allocation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bandwidth Allocation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Bandwidth Allocation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#deadline-load-balancing-priority" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Deadline은 "급한 것"이 아니라 부하 분산(Load Balancing)용 Priority입니다
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        사용 시 알아둘 점
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        더 알아보기
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#deployment-considerations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Deployment Considerations
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Deployment Considerations">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#limitation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limitation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        지원 환경
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#simulator" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Simulator와 실제 서비스의 구분
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#wan-network-qos-manager" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        WAN Network와 QoS Manager 배치
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        실제 수요·진행량과 가용 용량 연결
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        링크 용량 보고 형식
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        배포 전 검증
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#downlink-uplink" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Downlink와 Uplink 동시 지정
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        한계
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Overview
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-it-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How It Works
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configuration
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Configuration">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#networknetworktype-wan-package" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Network(networkType: wan)와 Package
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#bandwidth-allocation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bandwidth Allocation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Bandwidth Allocation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#deadline-load-balancing-priority" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Deadline은 "급한 것"이 아니라 부하 분산(Load Balancing)용 Priority입니다
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        사용 시 알아둘 점
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        더 알아보기
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#deployment-considerations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Deployment Considerations
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Deployment Considerations">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#limitation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limitation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        지원 환경
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#simulator" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Simulator와 실제 서비스의 구분
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#wan-network-qos-manager" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        WAN Network와 QoS Manager 배치
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        실제 수요·진행량과 가용 용량 연결
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        링크 용량 보고 형식
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        배포 전 검증
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#downlink-uplink" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Downlink와 Uplink 동시 지정
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        한계
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/eclipse-pullpiri/pullpiri/edit/main/doc/guides/network-qos_KO.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<!--
+SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
+SPDX-License-Identifier: Apache-2.0
+-->
+
+<h1 id="qos">네트워크 QoS<a class="headerlink" href="#qos" title="Permanent link">&para;</a></h1>
+<ul>
+<li><a href="../network-qos/">English</a></li>
+</ul>
+<h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
+<p>여러 Model이 같은 네트워크를 사용할 때 무선 용량이 줄어들면 모든 Model의 요구량을
+동시에 충족할 수 없습니다. Network QoS는 Model에 선언된 중요도와 다운로드
+기한을 읽고, 남은 용량을 어떤 순서로 배분할지 결정합니다. 계산한 목표는 Linux
+커널의 흐름별 속도 제한으로 적용합니다. Model의 실제 처리량이나 패킷 지연을 보장하는
+기능은 아니므로 목표 할당과 실제 수신량을 함께 확인해야 합니다.</p>
+<!-- TODO: 예제 전용 repository가 생기면 예제 링크를 추가합니다. -->
+
+<h2 id="how-it-works">How It Works<a class="headerlink" href="#how-it-works" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Model / Package → ActionController QoS 검증 → 워크로드 시작 → <code>RegisterModel</code> → 노드 로컬 QoS Manager</li>
+<li>Model 관측값 → <code>ReportObservations</code> → 필요 속도 계산 → 대역폭 배분 → WAN bridge의 Linux PRIO / 흐름별 TBF / Model WAN IP 필터</li>
+<li>종료 → <code>RemoveModel</code> → 해당 흐름 제거; 마지막 등록 해제 → 루트 큐 정리</li>
+<li>외부 책임: 기존 네트워크 구성, 원본 수요·진행량 보고자, 링크 용량 보고자(모뎀)</li>
+</ul>
+<p>역할은 다음과 같이 나뉩니다. Package는 Model별 QoS 요구사항을 선언하고,
+ActionController는 워크로드의 시작·종료에 맞춰 QoS 등록을 관리합니다. 외부 보고자는
+실제 송신 목표, 누적 수신량과 남은 시간을 전달합니다. QoS Manager는 이 값과
+모뎀이 보고한 최근 1초의 링크 용량을 바탕으로 목표를 계산하고 커널 설정을 적용합니다.</p>
+<h2 id="configuration">Configuration<a class="headerlink" href="#configuration" title="Permanent link">&para;</a></h2>
+<h3 id="networknetworktype-wan-package">Network(networkType: wan)와 Package<a class="headerlink" href="#networknetworktype-wan-package" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">v1</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Network</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="nt">metadata</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">map-download-net</span><span class="p p-Indicator">}</span><span class="w">   </span><span class="c1"># Model마다 Network를 하나씩 두고 QoS를 여기에 선언</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="nt">spec</span><span class="p">:</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span><span class="nt">networkType</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">wan</span><span class="w">         </span><span class="c1"># QoS Manager가 관리하는 차량 외부망(모뎀·셀룰러·인터넷)</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">  </span><span class="nt">wanIf</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">wwan0</span><span class="w">            </span><span class="c1"># 모뎀 쪽 인터페이스</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">  </span><span class="nt">wanQoS</span><span class="p">:</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span><span class="nt">level</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Deadline</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">    </span><span class="nt">targetBandwidthMbps</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">80</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">    </span><span class="nt">downloadTargetBytes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">500000000</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="nn">---</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">v1</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Package</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="nt">metadata</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">map-download</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="nt">spec</span><span class="p">:</span>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="w">  </span><span class="nt">pattern</span><span class="p">:</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">plain</span>
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="w">  </span><span class="nt">models</span><span class="p">:</span>
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">map-download</span>
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a><span class="w">      </span><span class="nt">node</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">HPC</span>
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="w">      </span><span class="nt">resources</span><span class="p">:</span>
+<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a><span class="w">        </span><span class="nt">volume</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">null</span>
+<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="w">        </span><span class="nt">network</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">map-download-net</span><span class="w">   </span><span class="c1"># 기존과 같은 문자열: 위 kind: Network의 이름</span>
+</code></pre></div>
+<ul>
+<li><strong>차량 Network(기본):</strong> 모든 Model은 Podman 기본 네트워크에 연결되며, 이것이 차량 내 통신의 기본 인터페이스입니다. 차량 내 통신 프로토콜은 OEM이 선택하며 WAN QoS는 이 경로에 관여하지 않습니다.</li>
+<li><strong>WAN(선택):</strong> 5G/4G/Wi-Fi 모뎀에 연결된 Bridge 인터페이스입니다. <code>resources.network</code>가 <code>networkType: wan</code> Network를 가리키는 Model만 QoS Manager가 WAN에 연결합니다. 연결 후 Model 안의 기본 경로를 WAN 게이트웨이로 바꾸고, Model의 <strong>WAN IP로 트래픽을 구분</strong>합니다.</li>
+<li>방향: 방향을 구분하지 않는 기본 형식(<code>level</code>, <code>targetBandwidthMbps</code>, <code>downloadTargetBytes</code>)은 Downlink로 처리합니다. Uplink를 제어하려면 등급은 하나만 두고 방향별 항목을 따로 선언합니다.
+  <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">spec</span><span class="p">:</span><span class="w">                       </span><span class="c1"># kind: Network</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">networkType</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">wan</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="nt">wanIf</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">wwan0</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="nt">wanQoS</span><span class="p">:</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="nt">level</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Deadline</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="nt">downlink</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">targetBandwidthMbps</span><span class="p">:</span><span class="w"> </span><span class="nv">80</span><span class="p p-Indicator">,</span><span class="nt"> downloadTargetBytes</span><span class="p">:</span><span class="w"> </span><span class="nv">500000000</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="nt">uplink</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">targetBandwidthMbps</span><span class="p">:</span><span class="w"> </span><span class="nv">20</span><span class="p p-Indicator">,</span><span class="nt"> uploadTargetBytes</span><span class="p">:</span><span class="w"> </span><span class="nv">500000000</span><span class="p p-Indicator">}</span>
+</code></pre></div>
+  Downlink는 WAN bridge에서 목적지 IP(Model WAN IP)로, Uplink는 <code>wanIf</code> 인터페이스에서 제어합니다. 모뎀 경로에서 출발지 NAT가 일어나므로 Uplink는 NAT 전에 iptables <code>CLASSIFY</code>로 출발지 IP(Model WAN IP)를 분류합니다.</li>
+<li><code>wanQoS</code>는 Model이 <code>resources.network</code>로 참조하는 <code>kind: Network</code>에 선언합니다. 워크로드(Model)와 그가 쓰는 리소스를 분리하기 위해서이며, <code>resources.network</code>는 기존과 같은 이름 문자열 그대로입니다. <code>wanQoS</code>는 WAN 안에서의 등급과 대역폭이고, 생략하면 BestEffort로 등록됩니다. <code>networkType: wan</code>이 WAN Network의 표시이며, 이것 없이 <code>wanQoS</code>를 적으면 거부합니다. <code>networkType: wan</code>이 아닌 Network(<code>dummy</code> 등)는 기존 경로 그대로이며 QoS를 거치지 않습니다.</li>
+<li>WAN 링크는 Network 이름이 아니라 <code>wanIf</code>(모뎀 쪽 인터페이스)로 구분합니다. 등급이 Model마다 다르므로 Model마다 자기 Network를 참조하고, <code>wanIf</code>가 같은 Network들은 Podman 네트워크(<code>pullpiri-wan-&lt;wanIf&gt;</code>) 하나를 함께 씁니다. Podman이 비어 있는 대역을 고르고 QoS Manager가 gateway를 읽습니다. 노드는 <code>wanIf</code> 하나만 받으므로 <code>wanIf</code>가 다른 Network는 거부합니다. 차량에 Wi-Fi와 5G처럼 링크가 여럿이면, 배포 환경이 bridge 등으로 하나의 인터페이스로 묶어 그 이름을 <code>wanIf</code>로 지정합니다. QoS Manager는 그 인터페이스 하나만 봅니다.</li>
+<li>QoS는 Model 자체가 아니라 배포 속성이므로 Model YAML은 변경하지 않습니다.</li>
+<li><code>minBandwidthMbps</code>: 같은 등급 안에서 예약할 최소 대역폭입니다(선택, 기본 0). 하위 등급의 최소량이 상위 등급의 수요보다 먼저 배분되지는 않습니다.</li>
+<li><code>targetBandwidthMbps</code>: 승인된 수요의 상한입니다(선택). 예약이 아니므로 <code>80</code>이라고 적어도 80 Mbps를 미리 잡아 두지 않습니다. 수요와 상한을 모두 적지 않으면 수요가 충분히 크다고 보고 배분합니다.</li>
+<li><code>downloadTargetBytes</code>: 완료할 목표 크기입니다(예: 500 MB).</li>
+<li><code>wanQoS</code>를 생략하면 <strong>BestEffort와 같은 순위로 배분</strong>합니다. QoS를 적지 않았다고 우선순위가 낮아지지 않습니다.</li>
+<li><code>level</code>: Emergency, Realtime, Deadline, BestEffort 중 하나입니다.</li>
+</ul>
+<h2 id="bandwidth-allocation">Bandwidth Allocation<a class="headerlink" href="#bandwidth-allocation" title="Permanent link">&para;</a></h2>
+<p>먼저 높은 등급의 수요를 처리하고, 남은 용량을 다음 등급으로 넘긴다고 생각하면
+이해하기 쉽습니다. 예를 들어 Emergency가 7 Mbps, Realtime이 15 Mbps를 요구하는데
+전체 용량이 20 Mbps라면 각각 7 Mbps와 13 Mbps가 목표가 됩니다. 이때 하위 등급의
+최소 요청량이 있어도 높은 등급보다 먼저 가져가지는 못합니다.</p>
+<ul>
+<li>처리 순서: <strong>Emergency → Realtime → Deadline → BestEffort</strong>. 상위 등급의 수요를 처리한 뒤 남은 용량을 다음 등급에 배분합니다.</li>
+<li>우선순위는 대역폭이 모자랄 때 배분하는 순서를 뜻합니다. 고정 비율로 나누거나 패킷 지연을 보장하지는 않습니다.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>등급</th>
+<th>배분 규칙</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Emergency</td>
+<td>수요 범위 내 최우선 배분</td>
+</tr>
+<tr>
+<td>Realtime</td>
+<td>Emergency 이후 잔여 용량 배분</td>
+</tr>
+<tr>
+<td>Deadline</td>
+<td><strong>부하 분산형</strong>: 기한까지 필요한 속도만 BestEffort보다 먼저 받고, 가속은 모든 다른 Model 수요 충족 후 남는 용량에서만 사용</td>
+</tr>
+<tr>
+<td>BestEffort</td>
+<td>상위 등급 수요 처리 후 잔여 용량 배분. <code>qos</code>를 생략한 Model 포함</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Emergency / Realtime: 원본 수요와 승인된 상한 안에서 요청합니다. 상위 등급이 용량을 모두 쓰면 하위 등급의 목표는 0이 될 수 있습니다.</li>
+<li>Deadline: 남은 크기와 남은 시간으로 필요 속도를 계산하고 전달 효율로 보정합니다. 상한이 80 Mbps여도 무조건 80 Mbps를 요청하지는 않습니다. 보정한 필요량은 BestEffort보다 먼저 배분하고, 일찍 끝내기 위한 추가 가속은 남는 용량에서만 씁니다.</li>
+<li>BestEffort: 예약 없이 남은 용량을 씁니다. Deadline이 부족분을 보충하는 동안은 잠시 줄었다가, 보정 수요가 줄거나 다운로드가 끝나면 용량을 돌려받습니다.</li>
+<li>같은 등급: 선언한 최소량을 먼저 반영하고 남은 수요는 비례해서 나눕니다. 최소량도 모자라면 비율대로 줄입니다. 하위 등급의 최소량이 상위 등급의 수요보다 먼저 배분되지는 않습니다.</li>
+<li>최소량이 없는 같은 등급의 예: 수요가 10/30 Mbps이고 쓸 수 있는 용량이 20 Mbps이면 5/15 Mbps로 배분합니다.</li>
+<li><code>wanQoS</code>를 생략한 Model: BestEffort 순위로 배분합니다. QoS Manager에 등록되지 않은 트래픽은 등록된 흐름에 배분하고 남은 용량을 쓰며, 1 kbit/s로 막지 않습니다.</li>
+</ul>
+<h3 id="deadline-load-balancing-priority">Deadline은 "급한 것"이 아니라 부하 분산(Load Balancing)용 Priority입니다<a class="headerlink" href="#deadline-load-balancing-priority" title="Permanent link">&para;</a></h3>
+<p>Deadline을 "Emergency처럼 먼저 받는 등급"으로 오해하는 경우가 많습니다. 의도는 반대입니다.</p>
+<ul>
+<li><strong>목적:</strong> 큰 다운로드(예: 지도 500 MB)를 받는 동안, 현재 무선 대역폭에서 서비스 중인
+  다른 Model(위치·영상통화·영상 스트리밍 등)의 대역폭을 <strong>최대한 지켜주는 것</strong>입니다.</li>
+<li><strong>방법:</strong> 가능한 만큼 한꺼번에 받지 않고 <code>남은 크기 ÷ 남은 시간</code>으로 계산한 <strong>필요 속도만</strong>
+  받습니다. 기한까지 시간을 넓게 써서 다운로드 부하를 펼쳐 놓는 방식입니다.</li>
+<li><strong>무선 대역폭 변화에 따른 동작:</strong> 대역폭이 줄면 Emergency·Realtime이 먼저 유지되고 Deadline은
+  남은 만큼만 받습니다. 대역폭이 늘어 모든 Model의 수요가 채워지고도 남으면, 그 여유분으로만
+  앞당겨 받습니다. 덕분에 나중에 대역폭이 나빠졌을 때 필요한 속도가 커지는 것을 줄입니다.</li>
+<li><strong>BestEffort와의 관계:</strong> 기한을 맞추는 데 필요한 속도만큼은 BestEffort보다 먼저 받습니다.
+  그 이상(조기 완료용 가속)은 BestEffort를 포함한 다른 Model의 수요를 줄이지 않습니다.</li>
+<li><strong>Emergency와의 차이:</strong> Emergency는 수요 전체를 최우선으로 받고, Deadline은 필요 속도만 받습니다.
+  Deadline 상한(<code>targetBandwidthMbps</code>)이 80 Mbps여도 80 Mbps를 먼저 가져가지 않습니다.</li>
+</ul>
+<p>예를 들어 40 Mbps에서 Deadline을 Emergency처럼 처리하면 지도가 남은 18 Mbps를 모두 가져가
+영상 스트리밍은 0이 됩니다. 부하 분산형 Deadline은 필요한 16 Mbps만 받고 2 Mbps를 영상
+스트리밍에 남깁니다(아래 표의 40 Mbps 행).</p>
+<ul>
+<li>입력: Emergency 7, Realtime 15, BestEffort 30 Mbps. Deadline은 남은 크기 500 MB, 남은 시간 250초, 상한 80 Mbps</li>
+<li>가정: 전달 효율은 1.0이고, Deadline의 보정 수요는 필요 속도와 같습니다.</li>
+<li>Deadline 필요 속도: <code>remainingBytes × 8 / max(secondsLeft, 0.5) / 1000000</code> = 16 Mbps</li>
+<li>표의 값은 페이로드 기준 배분 목표입니다. 쓰지 않는 용량이 있을 때에 한해 최대 6%의 패킷 헤더 여유분을 더하며, 이 값은 <code>kernelRateMbps</code>와 <code>overheadAllowanceMbps</code>로 따로 표시합니다.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">무선 대역폭(Mbps)</th>
+<th style="text-align: right;">Emergency</th>
+<th style="text-align: right;">Realtime</th>
+<th style="text-align: right;">Deadline</th>
+<th style="text-align: right;">BestEffort</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">60</td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">15</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">22</td>
+</tr>
+<tr>
+<td style="text-align: right;">40</td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">15</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr>
+<td style="text-align: right;">30</td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">15</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">13</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>40 Mbps 행: Emergency 7 + Realtime 15를 주고 18이 남으면, Deadline이 16을 받고 BestEffort에 2 Mbps가 남습니다.</li>
+<li>같은 조건에서 전달 효율이 0.8이면 Deadline의 보정 수요는 20 Mbps가 됩니다. 실제 배분은 남은 18 Mbps로 제한되고 BestEffort는 0 Mbps이며, 현재 배분으로는 기한을 놓칠 위험이 있는 상태가 됩니다.</li>
+</ul>
+<p>표의 Deadline 16 Mbps는 500 MB를 250초 안에 보내기 위한 필요 속도입니다.
+즉 지도 Model의 상한이 80 Mbps여도 매번 80 Mbps 전체를 먼저 가져가지 않습니다.
+다만 손실 때문에 할당 대비 실제 전달량이 줄면 필요 수요를 보정합니다. 보정분도
+Emergency와 Realtime보다 우선하지 않으며, 조기 완료를 위한 추가 가속은 다른 Model의
+수요까지 처리하고 남은 용량에서만 가능합니다. 다운로드가 끝나면 그 수요는 0이 됩니다.</p>
+<p>또한 표의 0은 페이로드 목표입니다. 커널에는 TCP 유지용 작은 하한을 두므로 실제
+관측값이 항상 정확히 0이 되지는 않습니다. 표는 배분 규칙을 설명하는 계산 예시이며
+실측 성능이나 완료 보장의 근거로 사용하지 않습니다.</p>
+<h2 id="_1">사용 시 알아둘 점<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h2>
+<p>Deadline은 완료 기한을 목표로 대역폭을 조정하지만 <strong>기한 내 완료를 보장하지 않습니다.</strong>
+또한 할당 목표가 0이어도 TCP 유지용 하한이 있으므로 완전한 차단은 아닙니다.
+현재는 노드 로컬 WAN Network에서 Model의 IPv4 WAN IP로 흐름을 구분합니다. QoS 선언을 바꾸려면 Model을
+종료한 뒤 다시 시작하세요. 이 기능은 처리량·지연·기한 준수나 안전 인증을 보장하지 않습니다.</p>
+<h2 id="_2">더 알아보기<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Simulator 사용법: 설치부터 실행, 화면 확인까지의 안내는 후속 PR에서 별도로 제공합니다.</li>
+</ul>
+<h2 id="deployment-considerations">Deployment Considerations<a class="headerlink" href="#deployment-considerations" title="Permanent link">&para;</a></h2>
+<h3 id="limitation">Limitation<a class="headerlink" href="#limitation" title="Permanent link">&para;</a></h3>
+<p>현재 QoS는 노드 로컬 동작만 지원합니다. Master에서 대상 Slave로 QoS 등록을 전달하거나
+Slave의 인터페이스·네트워크 설정을 자동 구성하는 기능은 없으며, 노드별 사전 설정이
+필요합니다. 다중 노드 QoS 연동은 다음 버전에서 구현할 예정입니다.</p>
+<h3 id="_3">지원 환경<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>요구사항</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>iproute2</td>
+<td>5.5 이상. <code>tc -j qdisc show</code>가 TBF <code>rate</code>를 숫자로 출력해야 함 (<code>tc -V</code>로 확인)</td>
+</tr>
+<tr>
+<td>커널 (QoS Manager)</td>
+<td><code>CONFIG_NET_SCH_PRIO</code>, <code>CONFIG_NET_SCH_TBF</code>, <code>CONFIG_NET_CLS_U32</code>, <code>CONFIG_NET_CLS_MATCHALL</code>. Uplink는 <code>CONFIG_NETFILTER_XT_TARGET_CLASSIFY</code>와 <code>iptables</code>도 필요</td>
+</tr>
+<tr>
+<td>커널 (QoSNetworkSimulator 전용)</td>
+<td><code>CONFIG_NET_SCH_NETEM</code>, BBR 선택 시 <code>CONFIG_TCP_CONG_BBR</code></td>
+</tr>
+<tr>
+<td>IP 버전</td>
+<td>IPv4 전용. QoS 인터페이스의 IPv6 트래픽은 분류하지 않음</td>
+</tr>
+</tbody>
+</table>
+<p>이전 버전 iproute2에서는 TBF rate 확인이 실패하여 모든 QoS 등록이 거부됩니다.</p>
+<h3 id="simulator">Simulator와 실제 서비스의 구분<a class="headerlink" href="#simulator" title="Permanent link">&para;</a></h3>
+<p>Web, SimulatorControl, 외부 무선 Simulator와 비교용 송수신 워커는 <strong>QoS 설명을 위한
+Simulator 구성</strong>입니다. 실제 서비스에서는 이들을 필수 구성으로 배포하지 않습니다.
+대신 QoS를 지원하는 Pullpiri 공통 모듈·ActionController·NodeAgent와 별도 프로세스인
+<code>qos-network-manager</code>를 배포하고, 실제 Model과 신뢰할 수 있는 관측 보고자를 연결합니다.</p>
+<p>현재 QoS RPC는 loopback만 지원합니다. ActionController의 QoS 호출과 보고자가
+Manager에 접근할 수 있도록 동일 호스트의 loopback을 공유하는 배치를 사용해야 합니다.
+서로 다른 컨테이너의 <code>127.0.0.1</code>은 네트워크 namespace를 공유하지 않으면 서로 다른
+주소입니다. 원격 노드 간 인증 통신이나 다중 노드의 자동 QoS 라우팅을 전제로 배포하지 마세요.</p>
+<h3 id="wan-network-qos-manager">WAN Network와 QoS Manager 배치<a class="headerlink" href="#wan-network-qos-manager" title="Permanent link">&para;</a></h3>
+<ul>
+<li>WAN 정의(업링크, 대역, 게이트웨이)는 <code>kind: Network</code>(<code>networkType: wan</code>)로 배포합니다. 별도 운영자 설정 파일은 사용하지 않습니다.</li>
+<li>QoS Manager는 WAN Podman 네트워크를 만들고 Model을 연결한 뒤, 호스트의 WAN bridge에서 IP별 PRIO/TBF를 적용합니다. 2초마다 연결과 IP를 다시 확인하여 재시작으로 바뀐 IP를 반영합니다.</li>
+<li>대역폭 제어는 호스트가 <strong>라우팅해서 WAN bridge로 넣는</strong> 트래픽에 적용됩니다. 모뎀(업링크)에서 들어온 패킷이 호스트 라우팅을 거쳐 WAN bridge로 가도록 경로와 방화벽(FORWARD 허용)을 준비하세요.</li>
+<li>QoS Manager는 Podman을 허용 목록(<code>podman_guard.rs</code>)을 거쳐서만 호출합니다. 허용하는 것은 컨테이너·네트워크 조회와 네트워크 생성·연결·해제이고, 컨테이너 생성·시작·삭제는 거부합니다. 워크로드는 NodeAgent만 만듭니다. 이 허용 목록은 Manager 프로세스 안에서 코드로 지켜지므로 Manager가 Podman 소켓을 직접 마운트해야 합니다.</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># qos-network-manager (Model 네트워크 공간에 들어가기 위해 --pid=host, Podman 소켓 마운트)</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="na">PULLPIRI_QOS_NODE</span><span class="o">=</span><span class="s">vehicle-node-01</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="na">PULLPIRI_QOS_LISTEN</span><span class="o">=</span><span class="s">127.0.0.1:50093</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="na">PULLPIRI_QOS_PODMAN_SOCKET</span><span class="o">=</span><span class="s">/run/podman/podman.sock</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="c1"># ActionController / 관측 보고자</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="na">PULLPIRI_QOS_ENDPOINT</span><span class="o">=</span><span class="s">http://127.0.0.1:50093</span>
+</code></pre></div>
+<p><strong>차량 Network의 인터넷 출구 (권장 사항)</strong></p>
+<p>차량 Network(Podman 기본 네트워크)에는 NAT로 인터넷에 나가는 경로가 남아 있어, WAN을 선언하지 않은 Model도 QoS 없이 인터넷에 접근할 수 있습니다. 운영 환경에서는 노드 방화벽으로 기본 네트워크에서 모뎀 방향으로 나가는 트래픽을 차단하는 것을 권장합니다.</p>
+<h3 id="_4">실제 수요·진행량과 가용 용량 연결<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h3>
+<p>Simulator의 CONFIG·모의 시계 대신 실제 서비스가 원본 송신 수요, 누적 수신 바이트와
+완료까지 남은 시간을 보고해야 합니다. Deadline에는 다운로드 목표와 실제 업무 기한에
+맞춘 <code>secondsLeft</code>가 필요합니다. Web이 없어도 동작하도록 노드 로컬 보고자를 구성하고,
+등록된 Model 전체를 포함한 <code>ReportObservations</code> 배치를 갱신하세요.</p>
+<p>무선 링크 대역은 4G/5G 모뎀이 RI, DL/UL MCS, 할당받은 PRB, BLER을 바탕으로 방향별(Downlink/Uplink) 최대 링크 대역을
+추정해 1초 주기로 보고하는 구성이 전제입니다. <code>wanIf</code> 인터페이스 뒤에 여러 링크를 묶었다면 보고값은 묶인 링크 전체의 합산 용량이어야 합니다. 모뎀 쪽 추정과 보고는 배포 환경이 구현해야 하는 항목이며, 이 문서는 보고
+형식만 정의합니다. 신뢰할 수 있는 제공자가 <code>PULLPIRI_QOS_CAPACITY_FILE</code>이 가리키는 파일에
+<code>downlinkCapacityMbps</code>, <code>uplinkCapacityMbps</code>(Downlink 값으로 대체하지 않음)와 <code>observedUnixMs</code>를 갱신해야 합니다. 형식은 아래 보고 형식 절을 봅니다.
+방향별 예산(CurrentBudgetMbps)은 최근 1초 동안 보고된 링크 용량입니다.
+제공자가 없으면 등록이 거부되고, 보고가 10초 넘게 끊기면 노서비스로 판단해 등록과 재배분을 거부합니다.
+Model별 <code>minBandwidthMbps</code>는 관측 용량 안에서의 하한이며 용량에 더해지지 않습니다. 커널 계획에는 최소 양수 예산을 쓰므로 용량 0을 완전한 차단으로
+해석하면 안 됩니다. 단절 처리와 차량 신호의 유효성 검증은 배포 시스템의 책임입니다.</p>
+<h3 id="_5">링크 용량 보고 형식<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h3>
+<p>제공자는 <code>PULLPIRI_QOS_CAPACITY_FILE</code>이 가리키는 파일에 JSON 객체 하나를 쓰고, 1초마다 다시 씁니다.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="p">{</span><span class="nt">&quot;downlinkCapacityMbps&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">85</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;uplinkCapacityMbps&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">30</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;observedUnixMs&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1796700000000</span><span class="p">}</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>키</th>
+<th>타입과 범위</th>
+<th>의미</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>downlinkCapacityMbps</code></td>
+<td>정수, 0..10000</td>
+<td><code>wanIf</code> 인터페이스의 Downlink(인터넷 -&gt; Model) 최대 용량(Mbps). Downlink 예산으로 쓰입니다</td>
+</tr>
+<tr>
+<td><code>uplinkCapacityMbps</code></td>
+<td>정수, 0..10000</td>
+<td>Uplink(Model -&gt; 인터넷) 최대 용량(Mbps). Uplink 예산으로 쓰이며 Downlink 값으로 대체하지 않습니다</td>
+</tr>
+<tr>
+<td><code>observedUnixMs</code></td>
+<td>정수, Unix 시각(밀리초)</td>
+<td>값을 측정한 시각</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>방향마다 자기 키만 읽습니다. 등록된 Model이 없는 방향의 키는 없어도 됩니다.</li>
+<li>키가 없거나 정수가 아니거나 10000을 넘으면 거부합니다(<code>Missing or invalid &lt;key&gt;</code>).</li>
+<li>10초보다 오래되었거나 1초 넘게 미래인 보고는 노서비스로 보고 거부합니다(<code>Stale capacity observation</code>).</li>
+<li>용량 0은 완전한 차단이 아니라 1 Mbps 예산으로 적용합니다.</li>
+<li>Manager는 매번 파일 전체를 읽습니다. 쓰는 도중의 파일을 읽지 않도록 임시 파일을 같은 디렉터리에 쓴 뒤 <code>rename</code>하는 방식으로 쓰기를 권장합니다. 권장 사항이며 Manager가 강제하지는 않습니다.</li>
+<li>컨테이너 설치: 설치 스크립트가 호스트 디렉터리 <code>/run/pullpiri-qos/network</code>를 <code>/observations</code>로(읽기 전용) 마운트하고 <code>PULLPIRI_QOS_CAPACITY_FILE=/observations/capacity.json</code>을 설정하므로, 제공자는 호스트의 <code>/run/pullpiri-qos/network/capacity.json</code>에 씁니다.</li>
+</ul>
+<h3 id="_6">배포 전 검증<a class="headerlink" href="#_6" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Manager당 WAN Network 1개, WAN에 연결된 Model 최대 15개를 지원합니다. IPv6와 Model당 다중 WAN은 지원하지 않습니다.</li>
+<li>워크로드 준비 상태, 실제 패킷 경로, WAN 연결·IP 분류, 커널 readback과 수신 카운터를 함께 검증하세요. <code>verified</code>만으로 성능 성공을 판단하지 않습니다.</li>
+<li>등록 실패 시 워크로드 롤백, 종료 시 큐 정리, Manager 재시작 후 재등록 절차를 검증하세요. 등록 상태의 영속 복구는 제공하지 않습니다.</li>
+<li>관측 중단·링크 저하·프로세스 장애·네트워크 충돌에 대한 감시와 운영 복구 절차를 마련하세요. 오래된 관측에서 마지막 설정이 유지되는 것이 업무상 안전한지는 별도 판단이 필요합니다.</li>
+<li>이 구현은 인증된 원격 제어, 처리량·지연·안전 인증을 제공하지 않습니다. <strong>Deadline은 기한 내 완료를 보장하지 않습니다.</strong> 실제 서비스 요구사항에 맞춘 검증 없이 Simulator 구성을 운영에 그대로 적용하지 마세요.</li>
+</ul>
+<h3 id="downlink-uplink">Downlink와 Uplink 동시 지정<a class="headerlink" href="#downlink-uplink" title="Permanent link">&para;</a></h3>
+<p>Model의 <code>level</code>은 하나이고 대역폭은 방향별로 선언합니다. 선언한 방향마다 따로 등록되고 독립적으로 제어됩니다.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Downlink (인터넷 -&gt; Model)</th>
+<th>Uplink (Model -&gt; 인터넷)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>제어 위치</td>
+<td>WAN bridge, 큐 <code>7a:</code></td>
+<td>모뎀 <code>wanIf</code> 인터페이스, 큐 <code>7b:</code></td>
+</tr>
+<tr>
+<td>분류 기준</td>
+<td>목적지 IP = Model WAN IP</td>
+<td>출발지 IP = Model WAN IP (NAT 전 iptables <code>CLASSIFY</code>)</td>
+</tr>
+<tr>
+<td>예산</td>
+<td>보고된 <code>downlinkCapacityMbps</code></td>
+<td>보고된 <code>uplinkCapacityMbps</code></td>
+</tr>
+<tr>
+<td>경쟁 대상</td>
+<td>Downlink를 선언한 Model</td>
+<td>Uplink를 선언한 Model</td>
+</tr>
+<tr>
+<td>Deadline 목표</td>
+<td><code>downloadTargetBytes</code></td>
+<td><code>uploadTargetBytes</code></td>
+</tr>
+</tbody>
+</table>
+<p>Model은 방향과 관계없이 WAN 연결과 IP를 하나만 가지며 <code>terminate</code>는 두 방향을 모두 해제합니다. 한 방향 등록이 실패하면 나머지 방향을 해제하고 워크로드를 롤백합니다.</p>
+<p><div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Network</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="nt">metadata</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">videophone-net</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="nt">spec</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">networkType</span><span class="p">:</span><span class="w"> </span><span class="nv">wan</span><span class="p p-Indicator">,</span><span class="nt"> wanIf</span><span class="p">:</span><span class="w"> </span><span class="nv">wwan0</span><span class="p p-Indicator">,</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="nt">       wanQoS</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">level</span><span class="p">:</span><span class="w"> </span><span class="nv">Realtime</span><span class="p p-Indicator">,</span><span class="nt"> downlink</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">targetBandwidthMbps</span><span class="p">:</span><span class="w"> </span><span class="nv">15</span><span class="p p-Indicator">},</span><span class="nt"> uplink</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">targetBandwidthMbps</span><span class="p">:</span><span class="w"> </span><span class="nv">5</span><span class="p p-Indicator">}}}</span><span class="w">   </span><span class="c1"># 양방향</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="nn">---</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Network</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="nt">metadata</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">map-and-log-net</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="nt">spec</span><span class="p">:</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">  </span><span class="nt">networkType</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">wan</span>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">  </span><span class="nt">wanIf</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">wwan0</span>
+<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">  </span><span class="nt">wanQoS</span><span class="p">:</span><span class="w">                         </span><span class="c1"># 양방향 모두 Deadline</span>
+<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">    </span><span class="nt">level</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Deadline</span>
+<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="w">    </span><span class="nt">downlink</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">targetBandwidthMbps</span><span class="p">:</span><span class="w"> </span><span class="nv">80</span><span class="p p-Indicator">,</span><span class="nt"> downloadTargetBytes</span><span class="p">:</span><span class="w"> </span><span class="nv">500000000</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="w">    </span><span class="nt">uplink</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">targetBandwidthMbps</span><span class="p">:</span><span class="w"> </span><span class="nv">10</span><span class="p p-Indicator">,</span><span class="nt"> uploadTargetBytes</span><span class="p">:</span><span class="w"> </span><span class="nv">200000000</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="nn">---</span>
+<a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Network</span>
+<a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a><span class="nt">metadata</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">emergency-event-net</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a><span class="nt">spec</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">networkType</span><span class="p">:</span><span class="w"> </span><span class="nv">wan</span><span class="p p-Indicator">,</span><span class="nt"> wanIf</span><span class="p">:</span><span class="w"> </span><span class="nv">wwan0</span><span class="p p-Indicator">,</span>
+<a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a><span class="nt">       wanQoS</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">level</span><span class="p">:</span><span class="w"> </span><span class="nv">Emergency</span><span class="p p-Indicator">,</span><span class="nt"> uplink</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">targetBandwidthMbps</span><span class="p">:</span><span class="w"> </span><span class="nv">3</span><span class="p p-Indicator">}}}</span><span class="w">                                     </span><span class="c1"># Uplink만</span>
+<a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a><span class="nn">---</span>
+<a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Network</span>
+<a id="__codelineno-4-22" name="__codelineno-4-22" href="#__codelineno-4-22"></a><span class="nt">metadata</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">video-stream-net</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-4-23" name="__codelineno-4-23" href="#__codelineno-4-23"></a><span class="nt">spec</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">networkType</span><span class="p">:</span><span class="w"> </span><span class="nv">wan</span><span class="p p-Indicator">,</span><span class="nt"> wanIf</span><span class="p">:</span><span class="w"> </span><span class="nv">wwan0</span><span class="p p-Indicator">,</span>
+<a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a><span class="nt">       wanQoS</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">level</span><span class="p">:</span><span class="w"> </span><span class="nv">BestEffort</span><span class="p p-Indicator">,</span><span class="nt"> targetBandwidthMbps</span><span class="p">:</span><span class="w"> </span><span class="nv">30</span><span class="p p-Indicator">}}</span><span class="w">                                             </span><span class="c1"># 기본 형식 = Downlink만</span>
+<a id="__codelineno-4-25" name="__codelineno-4-25" href="#__codelineno-4-25"></a><span class="nn">---</span>
+<a id="__codelineno-4-26" name="__codelineno-4-26" href="#__codelineno-4-26"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Package</span>
+<a id="__codelineno-4-27" name="__codelineno-4-27" href="#__codelineno-4-27"></a><span class="nt">spec</span><span class="p">:</span>
+<a id="__codelineno-4-28" name="__codelineno-4-28" href="#__codelineno-4-28"></a><span class="w">  </span><span class="nt">models</span><span class="p">:</span>
+<a id="__codelineno-4-29" name="__codelineno-4-29" href="#__codelineno-4-29"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">videophone</span><span class="p p-Indicator">,</span><span class="nt"> node</span><span class="p">:</span><span class="w"> </span><span class="nv">HPC</span><span class="p p-Indicator">,</span><span class="nt"> resources</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">volume</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">,</span><span class="nt"> network</span><span class="p">:</span><span class="w"> </span><span class="nv">videophone-net</span><span class="p p-Indicator">}}</span>
+<a id="__codelineno-4-30" name="__codelineno-4-30" href="#__codelineno-4-30"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">map-and-log</span><span class="p p-Indicator">,</span><span class="nt"> node</span><span class="p">:</span><span class="w"> </span><span class="nv">HPC</span><span class="p p-Indicator">,</span><span class="nt"> resources</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">volume</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">,</span><span class="nt"> network</span><span class="p">:</span><span class="w"> </span><span class="nv">map-and-log-net</span><span class="p p-Indicator">}}</span>
+<a id="__codelineno-4-31" name="__codelineno-4-31" href="#__codelineno-4-31"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">emergency-event</span><span class="p p-Indicator">,</span><span class="nt"> node</span><span class="p">:</span><span class="w"> </span><span class="nv">HPC</span><span class="p p-Indicator">,</span><span class="nt"> resources</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">volume</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">,</span><span class="nt"> network</span><span class="p">:</span><span class="w"> </span><span class="nv">emergency-event-net</span><span class="p p-Indicator">}}</span>
+<a id="__codelineno-4-32" name="__codelineno-4-32" href="#__codelineno-4-32"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">video-stream</span><span class="p p-Indicator">,</span><span class="nt"> node</span><span class="p">:</span><span class="w"> </span><span class="nv">HPC</span><span class="p p-Indicator">,</span><span class="nt"> resources</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">volume</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">,</span><span class="nt"> network</span><span class="p">:</span><span class="w"> </span><span class="nv">video-stream-net</span><span class="p p-Indicator">}}</span>
+</code></pre></div>
+- 등급은 두 방향이 공유하며 방향별로 다른 등급은 지원하지 않습니다.
+- 거부되는 경우: 방향 구분 없는 기본 형식과 <code>downlink</code>/<code>uplink</code> 항목을 함께 쓰는 경우, <code>uplink</code> 아래 <code>downloadTargetBytes</code>(또는 <code>downlink</code> 아래 <code>uploadTargetBytes</code>), 목표 크기 없는 Deadline.
+- <code>wanQoS</code>를 생략하면 Downlink BestEffort만 등록됩니다.
+- 양쪽이 Deadline이면 관측 보고도 방향별로 해야 합니다.</p>
+<h3 id="_7">한계<a class="headerlink" href="#_7" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Downlink는 실제 병목 뒤인 WAN bridge에서 제어</strong>하므로 TCP 혼잡 제어에 의존합니다. 관측 용량은 실제 링크 속도를 넘지 않아야 합니다.</li>
+<li><strong>Uplink</strong>는 <code>uplinkCapacityMbps</code>만 사용합니다(Downlink 값으로 대체하지 않음). Uplink 예산의 5%(최소 1 Mbps)는 호스트 DNS/NTP, Downlink 흐름의 TCP ACK 등 미분류 트래픽용으로 남깁니다.</li>
+<li><strong>노드당 <code>wanIf</code> 하나:</strong> 링크가 여럿이면 배포 환경이 bridge 등으로 묶어야 합니다. 묶인 링크에 흐름을 어떻게 나눌지는 QoS Manager 밖의 일이며, 링크 속도 차이가 크면 묶음 안에서 등급 순서가 흐트러질 수 있습니다. bridge나 bonding 장치에 건 큐는 실제 장비에서 확인하지 못했습니다. 데모는 veth 하나를 <code>wanIf</code>로 쓰고 있습니다.</li>
+<li>이미 root 큐가 있는 모뎀 인터페이스는 QoS Manager에 <code>PULLPIRI_QOS_REPLACE_ROOT_QDISC=true</code>를 설정하지 않으면 거부됩니다.</li>
+<li>호스트 <code>iptables</code> 백엔드(nft/legacy)가 QoS Manager 이미지(iptables 1.8.x nft)와 같아야 합니다.</li>
+<li>Podman API v4 libpod(CNI)를 가정합니다. Netavark 기반 호스트는 확인하지 못했습니다.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../network-qos/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Network QoS">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Network QoS
+              </div>
+            </div>
+          </a>
+        
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2024–2026 Eclipse Pullpiri Contributors
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/eclipse-pullpiri/pullpiri" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.action.edit"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>
+      
+    
+  </body>
+</html>

@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Declare the YAML dependency used to load and render native Pullpiri artifacts.
+# Install a compatible version for the Python interpreter used by the helpers.
+PyYAML>=6.0.1,<7

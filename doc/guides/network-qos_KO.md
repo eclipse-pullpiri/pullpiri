@@ -15,14 +15,18 @@ SPDX-License-Identifier: Apache-2.0
 커널의 흐름별 속도 제한으로 적용합니다. Model의 실제 처리량이나 패킷 지연을 보장하는
 기능은 아니므로 목표 할당과 실제 수신량을 함께 확인해야 합니다.
 
-<!-- TODO: 예제 전용 repository가 생기면 예제 링크를 추가합니다. -->
+[Simulator 예제](../../examples/qos-network-simulator/README_KO.md)는 긴급 위치 정보,
+영상 통화, 영상 스트리밍, 지도 다운로드의 **4가지 Model 유형**을 비교합니다. 4가지 Model 유형을 모두
+선택하면 Pullpiri는 QoS 수신 Model 4개를 WAN Network에 배포합니다. 비교용
+송신 워커, Original 워커, 무선 Simulator는 SimulatorControl이 직접 실행합니다.
+4가지 Model 유형은 예제의 구성일 뿐이며, 제품이 지원하는 Model 수를 네 개로 제한하는 것은 아닙니다.
 
 ## How It Works
 
 - Model / Package → ActionController QoS 검증 → 워크로드 시작 → `RegisterModel` → 노드 로컬 QoS Manager
 - Model 관측값 → `ReportObservations` → 필요 속도 계산 → 대역폭 배분 → WAN bridge의 Linux PRIO / 흐름별 TBF / Model WAN IP 필터
 - 종료 → `RemoveModel` → 해당 흐름 제거; 마지막 등록 해제 → 루트 큐 정리
-- 외부 책임: 기존 네트워크 구성, 원본 수요·진행량 보고자, 링크 용량 보고자(모뎀)
+- 외부에서 제공해야 하는 항목: 기존 네트워크 구성, 원본 수요·진행량 보고자, 링크 용량 보고자(모뎀)
 
 역할은 다음과 같이 나뉩니다. Package는 Model별 QoS 요구사항을 선언하고,
 ActionController는 워크로드의 시작·종료에 맞춰 QoS 등록을 관리합니다. 외부 보고자는
@@ -72,7 +76,7 @@ spec:
       uplink: {targetBandwidthMbps: 20, uploadTargetBytes: 500000000}
   ```
   Downlink는 WAN bridge에서 목적지 IP(Model WAN IP)로, Uplink는 `wanIf` 인터페이스에서 제어합니다. 모뎀 경로에서 출발지 NAT가 일어나므로 Uplink는 NAT 전에 iptables `CLASSIFY`로 출발지 IP(Model WAN IP)를 분류합니다.
-- `wanQoS`는 Model이 `resources.network`로 참조하는 `kind: Network`에 선언합니다. 워크로드(Model)와 그가 쓰는 리소스를 분리하기 위해서이며, `resources.network`는 기존과 같은 이름 문자열 그대로입니다. `wanQoS`는 WAN 안에서의 등급과 대역폭이고, 생략하면 BestEffort로 등록됩니다. `networkType: wan`이 WAN Network의 표시이며, 이것 없이 `wanQoS`를 적으면 거부합니다. `networkType: wan`이 아닌 Network(`dummy` 등)는 기존 경로 그대로이며 QoS를 거치지 않습니다.
+- `wanQoS`는 Model이 `resources.network`로 참조하는 `kind: Network`에 선언합니다. 워크로드(Model)와 그가 쓰는 리소스를 분리하기 위해서이며, `resources.network`는 기존과 같은 이름 문자열 그대로입니다. `wanQoS`는 WAN 안에서의 등급과 대역폭이고, 생략하면 BestEffort로 등록됩니다. WAN Network는 `networkType: wan`으로 구분하며, 이 값 없이 `wanQoS`를 적으면 거부합니다. `networkType: wan`이 아닌 Network(`dummy` 등)는 기존 경로를 그대로 사용하며 QoS를 거치지 않습니다.
 - WAN 링크는 Network 이름이 아니라 `wanIf`(모뎀 쪽 인터페이스)로 구분합니다. 등급이 Model마다 다르므로 Model마다 자기 Network를 참조하고, `wanIf`가 같은 Network들은 Podman 네트워크(`pullpiri-wan-<wanIf>`) 하나를 함께 씁니다. Podman이 비어 있는 대역을 고르고 QoS Manager가 gateway를 읽습니다. 노드는 `wanIf` 하나만 받으므로 `wanIf`가 다른 Network는 거부합니다. 차량에 Wi-Fi와 5G처럼 링크가 여럿이면, 배포 환경이 bridge 등으로 하나의 인터페이스로 묶어 그 이름을 `wanIf`로 지정합니다. QoS Manager는 그 인터페이스 하나만 봅니다.
 - QoS는 Model 자체가 아니라 배포 속성이므로 Model YAML은 변경하지 않습니다.
 - `minBandwidthMbps`: 같은 등급 안에서 예약할 최소 대역폭입니다(선택, 기본 0). 하위 등급의 최소량이 상위 등급의 수요보다 먼저 배분되지는 않습니다.
@@ -96,7 +100,7 @@ spec:
 | Emergency | 수요 범위 내 최우선 배분 |
 | Realtime | Emergency 이후 잔여 용량 배분 |
 | Deadline | **부하 분산형**: 기한까지 필요한 속도만 BestEffort보다 먼저 받고, 가속은 모든 다른 Model 수요 충족 후 남는 용량에서만 사용 |
-| BestEffort | 상위 등급 수요 처리 후 잔여 용량 배분. `qos`를 생략한 Model 포함 |
+| BestEffort | 상위 등급 수요 처리 후 잔여 용량 배분. `wanQoS`를 생략한 Model 포함 |
 
 - Emergency / Realtime: 원본 수요와 승인된 상한 안에서 요청합니다. 상위 등급이 용량을 모두 쓰면 하위 등급의 목표는 0이 될 수 있습니다.
 - Deadline: 남은 크기와 남은 시간으로 필요 속도를 계산하고 전달 효율로 보정합니다. 상한이 80 Mbps여도 무조건 80 Mbps를 요청하지는 않습니다. 보정한 필요량은 BestEffort보다 먼저 배분하고, 일찍 끝내기 위한 추가 가속은 남는 용량에서만 씁니다.
@@ -159,7 +163,7 @@ Deadline은 완료 기한을 목표로 대역폭을 조정하지만 **기한 내
 
 ## 더 알아보기
 
-- Simulator 사용법: 설치부터 실행, 화면 확인까지의 안내는 후속 PR에서 별도로 제공합니다.
+- [Simulator 사용법](../../examples/qos-network-simulator/README_KO.md): 설치부터 실행과 화면 확인까지 안내합니다.
 
 ## Deployment Considerations
 
@@ -224,7 +228,7 @@ Simulator의 CONFIG·모의 시계 대신 실제 서비스가 원본 송신 수�
 형식만 정의합니다. 신뢰할 수 있는 제공자가 `PULLPIRI_QOS_CAPACITY_FILE`이 가리키는 파일에
 `downlinkCapacityMbps`, `uplinkCapacityMbps`(Downlink 값으로 대체하지 않음)와 `observedUnixMs`를 갱신해야 합니다. 형식은 아래 보고 형식 절을 봅니다.
 방향별 예산(CurrentBudgetMbps)은 최근 1초 동안 보고된 링크 용량입니다.
-제공자가 없으면 등록이 거부되고, 보고가 10초 넘게 끊기면 노서비스로 판단해 등록과 재배분을 거부합니다.
+제공자가 없으면 등록이 거부되고, 보고가 10초 넘게 끊기면 서비스 불가 상태로 판단해 등록과 재배분을 거부합니다.
 Model별 `minBandwidthMbps`는 관측 용량 안에서의 하한이며 용량에 더해지지 않습니다. 커널 계획에는 최소 양수 예산을 쓰므로 용량 0을 완전한 차단으로
 해석하면 안 됩니다. 단절 처리와 차량 신호의 유효성 검증은 배포 시스템의 책임입니다.
 
@@ -244,7 +248,7 @@ Model별 `minBandwidthMbps`는 관측 용량 안에서의 하한이며 용량에
 
 - 방향마다 자기 키만 읽습니다. 등록된 Model이 없는 방향의 키는 없어도 됩니다.
 - 키가 없거나 정수가 아니거나 10000을 넘으면 거부합니다(`Missing or invalid <key>`).
-- 10초보다 오래되었거나 1초 넘게 미래인 보고는 노서비스로 보고 거부합니다(`Stale capacity observation`).
+- 10초보다 오래되었거나 1초 넘게 미래 시각인 보고는 서비스 불가 상태로 판단해 거부합니다(`Stale capacity observation`).
 - 용량 0은 완전한 차단이 아니라 1 Mbps 예산으로 적용합니다.
 - Manager는 매번 파일 전체를 읽습니다. 쓰는 도중의 파일을 읽지 않도록 임시 파일을 같은 디렉터리에 쓴 뒤 `rename`하는 방식으로 쓰기를 권장합니다. 권장 사항이며 Manager가 강제하지는 않습니다.
 - 컨테이너 설치: 설치 스크립트가 호스트 디렉터리 `/run/pullpiri-qos/network`를 `/observations`로(읽기 전용) 마운트하고 `PULLPIRI_QOS_CAPACITY_FILE=/observations/capacity.json`을 설정하므로, 제공자는 호스트의 `/run/pullpiri-qos/network/capacity.json`에 씁니다.

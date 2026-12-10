@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
+# SPDX-License-Identifier: Apache-2.0
+# External simulator worker template. No QoS/source extension to product PodSpec.
+apiVersion: v1
+kind: Scenario
+metadata:
+  name: qos-worker
+spec:
+  condition: null
+  action: launch
+  target: qos-worker
+---
+apiVersion: v1
+kind: Package
+metadata:
+  name: qos-worker
+spec:
+  pattern:
+    - type: plain
+  models:
+    - name: qos-worker
+      node: HPC
+      resources: {volume: null, network: null}
+---
+apiVersion: v1
+kind: Model
+metadata:
+  name: qos-worker
+  annotations:
+    io.pullpiri.annotations.package-type: simulator-worker
+    io.pullpiri.annotations.package-name: qos-worker
+    io.pullpiri.annotations.package-network: default
+  labels: {app: qos-simulator}
+spec:
+  hostNetwork: false
+  restartPolicy: Never
+  containers:
+    - name: worker
+      image: docker.io/library/alpine:3.21.3
+      command: [/usr/bin/python3, /app/traffic_gen.py]
+      securityContext:
+        privileged: false
+        capabilities: {drop: [ALL]}
+      volumeMounts:
+        - {name: telemetry, mountPath: /telemetry}
+  volumes: []
+  terminationGracePeriodSeconds: 0

@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
+# SPDX-License-Identifier: Apache-2.0
+[Unit]
+Description=Pullpiri QoS external Simulator orchestration
+After=nodeagent.service pullpiri-qosnetworkmanager.service
+[Service]
+Type=simple
+WorkingDirectory=@SIM_DIR@
+Environment=PULLPIRI_QOS_ENDPOINT=http://127.0.0.1:50093
+Environment=PULLPIRI_RECEIVER_DIR=/run/pullpiri-qos/network
+Environment=PULLPIRI_WORKLOAD_NODE=@WORKLOAD_NODE@
+Environment=PULLPIRI_WORKER_IMAGE=localhost/pullpiri-qos-worker:v1
+ExecStart=/usr/bin/python3 @SIM_DIR@/simulator_control.py
+Restart=on-failure
+RestartSec=2
+[Install]
+WantedBy=multi-user.target

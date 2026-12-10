@@ -39,6 +39,13 @@ the integration costs, time, and efforts.
 : Determination of Service Transition Time (Start, Stop, Restart, Switching, Etc.)  
 : Manager text-defined scenarios and policies (Supports UX updates after release)
 
+## Optional network QoS
+
+- [Network QoS guide: priorities, configuration, and backward compatibility](doc/guides/network-qos.md)
+- [Validation results and source audit](doc/guides/network-qos.md#validation-results-and-source-audit)
+- [QoSNetworkSimulator example](examples/qos-network-simulator/README.md)
+- [Example CONFIG and standalone verification](examples/qos-network-simulator/CONFIGURATION.md)
+
 ## Out of Scope
 
 The PULLPIRI project does not cover several features, including implementations

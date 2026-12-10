@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
+# SPDX-License-Identifier: Apache-2.0
+# External simulator only. Both channels use equal but independent settings.
+low_percent: [8, 25]
+high_percent: [50, 100]
+period_seconds: 75
+update_seconds: {5G: 3, 4G: 3}
+loss_percent: 3.0
+one_way_delay_ms: 5
+congestion_control: bbr

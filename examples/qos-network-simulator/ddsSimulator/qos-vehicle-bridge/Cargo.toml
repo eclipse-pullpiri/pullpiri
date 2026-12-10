@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "qos-vehicle-bridge"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Receives vehicle DDS topics through the existing FilterGateway VehicleManager"
+
+[dependencies]
+# Reuse the existing Pullpiri DDS reception code instead of a new DDS reader.
+filtergateway = { path = "../../../../src/player/filtergateway" }
+common = { path = "../../../../src/common" }
+clap = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }

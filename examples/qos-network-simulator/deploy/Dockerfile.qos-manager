@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
+# SPDX-License-Identifier: Apache-2.0
+FROM docker.io/library/debian:trixie-slim
+RUN apt-get update && apt-get install -y --no-install-recommends iproute2 iptables ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY src/target/debug/qos-network-manager /pullpiri/
+ENTRYPOINT ["/pullpiri/qos-network-manager"]

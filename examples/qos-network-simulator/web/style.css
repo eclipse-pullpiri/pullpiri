@@ -1,0 +1,619 @@
+/*
+* SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
+* SPDX-License-Identifier: Apache-2.0
+*/
+
+/* Style engineering sequences, trace payloads, allocation tracks, and policy feedback. */
+
+.engineering{margin:0 24px 20px;border-color:#40617e}.sequence-wrap{overflow-x:auto;background:#0b1423}.sequence-wrap svg{display:block;width:100%;min-width:800px;max-height:430px}.message-arrow{cursor:pointer}.message-arrow:hover text{fill:white}.console-tools{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 16px;border-top:1px solid #29374e;font:12px ui-monospace,monospace}.console-tools input{width:auto}.console-grid{display:grid;grid-template-columns:1.7fr 1fr;border-top:1px solid #29374e}.trace-console,.trace-payload{height:250px;overflow:auto;background:#080e19;margin:0;padding:12px;font:12px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace}.trace-payload{border-left:1px solid #29374e;color:#a6c8ef;white-space:pre-wrap;overflow-wrap:anywhere}.trace-row{display:block;width:100%;border:0;border-radius:0;background:transparent;text-align:left;white-space:nowrap;color:#97b1d0;padding:4px 8px;font:inherit}.trace-row.warn,.console-warning{color:#ff737f;background:#ff304712}.trace-row.ok{color:#67e8b3}.trace-row.selected{outline:1px solid #61c7ff;background:#183550}.trace-row:hover{background:#1b2b43}.evidence-note{padding:14px 20px;color:#8da5c2;font-size:12px;line-height:1.7}.evidence-note summary{cursor:pointer;color:#c0d4ed}main{grid-template-columns:.75fr 1fr}.map{height:380px}.engineering .panel-title{font-family:ui-monospace,monospace}header h1{font-size:20px}@media(max-width:900px){.engineering{margin:0 12px 16px}.console-grid{grid-template-columns:1fr}main{grid-template-columns:1fr}.trace-console,.trace-payload{height:200px}}
+.reconcile-scene{margin:0 24px 20px;border-color:#48708a}.reconcile-body{display:grid;grid-template-columns:1fr 250px 1fr;gap:25px;padding:20px;align-items:center}.allocation h3{margin:0 0 15px;font-size:17px}.allocation h3 small{display:block;font-weight:400;font-size:12px;margin:6px 0}.allocation-track{height:48px;display:flex;overflow:hidden;border-radius:8px;background:#23324a;outline:1px solid #495a71}.allocation-track div{display:flex;align-items:center;justify-content:center;transition:width .5s ease;min-width:0;overflow:hidden;font-weight:bold;color:#102031}.ad-fill{background:#67e8b3;width:50%}.ivi-fill{background:#f9d56e;width:50%}.allocation-value{font-size:13px;color:#b8cbe4;margin-top:12px;font-variant-numeric:tabular-nums}.loop-visual{display:flex;gap:10px;justify-content:center;align-items:center;color:#677d9b}.loop-visual div{width:63px;height:77px;border:1px solid #354760;border-radius:12px;text-align:center;padding:10px 0;font-size:26px}.loop-visual small{display:block;font-size:12px;margin-top:5px}.loop-visual .lit{background:#164b51;color:#80ffe0;border-color:#67e8b3;box-shadow:0 0 20px #67e8b344}.reconcile-scene.mismatch{border-color:#f9b36e;box-shadow:0 0 20px #f9b36e22}.mismatch .allocation-track{outline:2px solid #f9b36e}.reconcile-bottom{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:0 20px 16px}.reconcile-bottom strong{flex:1;min-width:240px;font-size:15px}.reconcile-bottom button{border-color:#a47c45;background:#47351e}.reconcile-bottom button:disabled{opacity:.35;cursor:not-allowed}.reconcile-bottom label{font-size:12px;color:#a6bad2}.reconcile-bottom input{width:auto}.scene-note{padding:0 20px 15px;font-size:12px;line-height:1.6;color:#91a5bf}.reconcile-bottom>span{font-size:13px;color:#67e8b3}@media(max-width:900px){.reconcile-body{grid-template-columns:1fr}.loop-visual div{height:65px}.reconcile-scene{margin:0 12px 16px}}@media(prefers-reduced-motion:reduce){.allocation-track div{transition:none}}/*
+* SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
+* SPDX-License-Identifier: Apache-2.0
+*/
+
+/* Keep desktop comparison views, the reconciliation diagram, and console visible. */
+@media(min-width:1200px) and (min-height:700px){
+ html,body{height:100%;margin:0}
+ body{height:100dvh;display:grid;grid-template-columns:minmax(380px,30%) minmax(0,1fr);grid-template-rows:auto auto 220px minmax(0,1fr);gap:10px;padding:0 12px 12px;overflow:hidden;font-size:13px}
+ header{grid-column:1/-1;padding:8px;min-height:0}header h1{font-size:20px;margin:0 0 3px}header small{font-size:12px}
+ .toolbar{grid-column:1/-1;padding:4px 8px;gap:12px;flex-wrap:nowrap;min-width:0}.toolbar button,.toolbar select,.toolbar input{padding:7px 10px}.toolbar #fullscreen{margin-left:auto}
+ .reconcile-scene{grid-column:2;grid-row:3;margin:0;min-width:0;min-height:0;border-radius:9px;display:grid;grid-template-rows:33px auto auto auto}
+ .panel-title{padding:8px 12px;font-size:13px}.badge{padding:3px 8px;font-size:11px}
+ .reconcile-body{padding:6px 16px;gap:30px;grid-template-columns:1fr 270px 1fr}.allocation h3{font-size:13px;margin:0 0 6px}.allocation h3 small{display:inline;margin-left:10px;font-size:11px}.allocation-track{height:29px}.allocation-value{font-size:12px;margin-top:5px}.loop-visual div{height:61px;padding:5px 0;font-size:22px}.loop-visual small{margin-top:1px}.reconcile-bottom{padding:2px 16px 5px;gap:16px;flex-wrap:nowrap}.reconcile-bottom strong{font-size:13px}.reconcile-bottom button{padding:7px 10px}.scene-note{padding:0 16px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ main{grid-column:1;grid-row:3/5;display:grid;grid-template-columns:1fr;grid-template-rows:minmax(320px,1fr) minmax(280px,1fr);gap:10px;padding:0;min-width:0;min-height:0;overflow:auto}
+ main>.panel{min-width:0;min-height:0;border-radius:9px}
+ main>.panel:first-child{display:grid;grid-template-rows:33px minmax(150px,1fr) 77px}
+ .map{height:100%;min-height:0}.cluster{width:218px;padding:7px;font-size:11px}.cluster h3{font-size:11px;margin:0 0 5px}.cluster .row{margin:4px 0}.legend{font-size:10px;padding:7px;bottom:7px;left:7px}
+ .stats{padding:7px;gap:7px}.stat{padding:7px}.stat strong{font-size:17px;margin-top:4px}.stat small{font-size:10px}.progress{margin-top:5px;height:5px}
+ main>.panel:nth-child(2){overflow:auto;scrollbar-width:thin}
+ .section{padding:0 10px 7px}.section h3{font-size:11px;margin:4px 0 6px}.load-status{font-size:11px;padding:4px 0}.pods{gap:5px}.pod{padding:6px}.pod b{font-size:11px;margin-bottom:3px}.pod .muted{font-size:10px}.nodes{grid-template-columns:repeat(4,1fr);gap:4px}.node{padding:5px;font-size:9px;gap:3px}.row{margin:4px 0}canvas{height:65px}.logs{height:48px;padding:5px;font-size:10px}.note{font-size:10px;line-height:1.35;padding:0 10px 7px}
+ .engineering{grid-column:2;grid-row:4;margin:0;min-height:0;min-width:0;display:grid;grid-template-rows:34px minmax(230px,1fr) 43px minmax(160px,.65fr) 34px;border-radius:9px}
+ .sequence-wrap{min-height:0;overflow:auto}.sequence-wrap svg{height:100%;width:100%;max-height:none;min-width:800px}.console-tools{padding:5px 10px;gap:12px;flex-wrap:nowrap;overflow:auto}.console-tools select,.console-tools button{padding:5px 8px;font-size:11px}.console-tools small{white-space:nowrap}.console-grid{min-height:0;min-width:0;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}.trace-console,.trace-payload{height:100%;min-height:0;min-width:0;padding:8px;font-size:12px;line-height:1.65}.trace-row{padding:4px 6px}.evidence-note{padding:6px 12px;overflow:auto;font-size:11px}.evidence-note[open]{position:relative;align-self:end;max-height:230px;background:#132238;z-index:3;box-shadow:0 -8px 20px #0008}
+}
+/* Keep the right-hand comparison compact without hiding controls or captions. */
+@media(min-width:1200px) and (min-height:700px){
+ .reconcile-body{grid-template-columns:minmax(0,1fr) 230px minmax(0,1fr);gap:14px;padding:6px 12px}
+ .allocation{min-width:0}.allocation h3 small{display:block;margin:3px 0 0}
+ .allocation-value{font-size:11px}
+ .reconcile-bottom{flex-wrap:wrap;gap:6px 12px;padding:4px 12px}
+ .reconcile-bottom strong{flex-basis:100%;min-width:0;font-size:12px}
+ .scene-note{white-space:normal;font-size:10px;line-height:1.4;padding:0 12px 6px}
+ .engineering{grid-template-rows:34px minmax(140px,1fr) auto minmax(100px,.65fr) auto}
+ .console-tools{flex-wrap:wrap;gap:5px 12px}
+}
+.cluster{transform:none;max-width:calc(100% - 16px)}/*
+* SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
+* SPDX-License-Identifier: Apache-2.0
+*/
+
+/* Arrange synchronized drive comparisons, controls, and reconciliation details. */
+/* Keep run controls together; long backend messages must not squeeze buttons. */
+.toolbar{grid-column:1/-1;flex-wrap:wrap;gap:8px 12px;padding:10px 12px;align-content:start;align-self:start;min-width:0;font-size:12px}
+.toolbar .speed-control,.toolbar .playback-control,.toolbar .run-actions{display:inline-flex;align-items:center;gap:8px;flex:0 0 auto;white-space:nowrap}
+.toolbar button,.toolbar input,.toolbar select{min-height:36px;font:inherit}
+.toolbar button{flex-shrink:0;white-space:nowrap}
+header #clock{flex:0 0 auto;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:12px}
+header #status{min-width:0;max-width:100%;overflow-wrap:anywhere;line-height:1.5}
+header .header-run-state{display:flex;align-items:center;gap:8px;flex:0 1 auto;min-width:0}
+header .header-title{flex:0 1 auto}
+header{position:sticky;top:0;z-index:20;background:var(--bg);gap:12px;min-width:0;flex-wrap:wrap;align-self:start}
+header>div{min-width:0}
+header>.badge{margin-left:auto;max-width:45%;overflow-wrap:anywhere}
+header #fullscreen{flex:0 0 auto;white-space:nowrap;margin-left:0;min-height:34px;font:inherit}
+@media(max-width:600px){header{padding:10px 12px;flex-wrap:wrap}header>div{flex:1}header h1{font-size:16px}header>.badge{order:3;max-width:100%;margin-left:0}header #fullscreen{font-size:12px;padding:7px 9px}}
+@media(max-width:1199px){header .header-run-state{order:2;flex:1 0 100%}header>.badge{order:3}header #fullscreen{margin-left:auto}}
+.toolbar button:disabled{opacity:.5;cursor:not-allowed}
+.reconcile-scene>.panel-title{align-items:center;gap:8px;min-width:0}
+#syncBadge{display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.4;min-width:0;overflow-wrap:anywhere}
+@media(min-width:1200px) and (min-height:700px){body{align-content:start}}
+@media(max-width:600px){.toolbar{padding:12px}.toolbar .run-actions{flex-basis:100%}.toolbar .run-actions button{flex:1}}
+.map-warning{position:absolute;left:8px;right:8px;top:8px;z-index:3;padding:9px;background:#7f1d1d;color:#fff1f2;border:2px solid #ef4444;border-radius:8px;font-size:12px;font-weight:700;pointer-events:none}
+.map-warning[hidden]{display:none}
+.map-warning,#status.map-failure{text-align:center}
+.driving-comparison>.panel.map-failure,#status.map-failure{border-color:#ef4444;box-shadow:inset 0 0 0 1px #ef4444}
+#status.map-failure{background:#7f1d1d;color:#fff1f2}
+.map-failure .stat strong{color:#ff737f}
+.driving-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}
+.driving-comparison>.panel{min-width:0;overflow:hidden}
+.driving-comparison .panel-title{font-size:12px;padding:10px;min-height:44px}
+.driving-comparison>.panel:first-child{border-color:#b76868}
+.driving-comparison>.panel:last-child{border-color:#429a7b}
+.driving-comparison .map{height:440px}
+.driving-comparison .cluster{width:190px;padding:7px;font-size:10px}
+.driving-comparison .cluster h3{font-size:10px}
+.cluster .radio-row{align-items:center;flex-wrap:wrap;gap:4px 8px}
+.cluster .radio-indicator{display:inline-flex;align-items:center;gap:7px;flex:0 0 auto;white-space:nowrap}
+.cluster .bars{display:inline-flex;align-items:flex-end;gap:3px;height:18px;flex-shrink:0;vertical-align:middle}
+.cluster .bars i{display:block;flex:0 0 4px;width:4px}
+.cluster .radio-row>b{white-space:nowrap;margin-left:auto;flex-shrink:0}
+.driving-comparison .stats{grid-template-columns:1fr;padding:8px;gap:6px}
+.driving-comparison .stat strong{font-size:17px}
+.failure{color:#ff737f}
+#livePods{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:5px}
+#livePods .pod{flex:1 0 125px}
+#livePods .pod.source{flex-basis:190px}
+#livePods .pod{min-width:0;padding:5px 7px;border-radius:6px;line-height:1.35}
+#livePods .pod b{font-size:10px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#livePods .pod .pill,#livePods .pod .muted{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#podHealth{display:block;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+@media(max-width:600px){#livePods{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1200px) and (min-height:700px){
+ body{grid-template-columns:minmax(540px,48%) minmax(0,1fr)}
+ main{grid-template-rows:minmax(460px,1.3fr) minmax(260px,1fr)}
+ main>.driving-comparison{min-height:0}
+ .driving-comparison>.panel{display:grid;grid-template-rows:44px minmax(180px,1fr) 115px}
+ .driving-comparison .map{height:100%;min-height:0}
+ .driving-comparison .stats{grid-template-columns:1fr;gap:3px;padding:5px}
+ .driving-comparison .stat{padding:4px 7px}
+ .driving-comparison .stat strong{font-size:15px;margin-top:1px}
+ .driving-comparison .legend{font-size:9px;padding:5px}
+ .reconcile-body{grid-template-columns:minmax(0,1fr) 150px minmax(0,1fr);gap:8px}
+ .loop-visual{gap:4px}.loop-visual div{width:42px;font-size:19px}
+ .loop-visual small{font-size:10px}
+ .engineering{grid-template-rows:34px 445px auto 250px auto;overflow-y:auto;align-content:start}
+}
+@media(max-width:600px){.driving-comparison{grid-template-columns:1fr}}
+.engineering .sequence-wrap{min-height:445px}
+.engineering .sequence-wrap svg{height:445px;max-height:none}
+.engineering .console-tools{align-items:center;align-content:center;flex:0 0 auto}
+.engineering .console-tools label{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;margin:0}
+.engineering #traceLevel{width:140px;min-width:0;max-width:140px;height:29px;padding:3px 7px;font-size:11px;flex:0 0 140px}
+.engineering .console-tools input[type="checkbox"]{width:13px;height:13px;margin:0}
+.engineering .console-tools{min-height:42px;max-height:58px}
+@media(min-width:1200px) and (min-height:700px){
+ body{height:100dvh;min-height:700px;overflow:auto;grid-template-rows:auto auto 220px minmax(0,1fr)}
+ .engineering{grid-template-rows:34px 445px 48px 250px auto;overflow:auto;align-content:start}
+ .engineering .console-grid{min-height:250px}
+}
+/* Trace keeps one coordinate scale across resize/zoom. Narrow panels scroll
+   locally instead of stretching the SVG or shrinking its text. */
+.engineering{min-width:0}
+.engineering .panel-title{min-width:0;flex-wrap:wrap;gap:6px;overflow-wrap:anywhere}
+.engineering .sequence-wrap{width:100%;min-width:0;height:445px;min-height:445px;overflow:hidden;scrollbar-gutter:auto;padding:0}
+.engineering .sequence-wrap svg{width:100%;min-width:0;height:445px;max-height:none}
+.engineering .console-tools{max-height:none;flex-wrap:wrap}
+.engineering .console-grid{min-width:0;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+.engineering .trace-console,.engineering .trace-payload{min-width:0}
+.engineering .trace-console,.engineering .trace-payload{height:250px;max-height:250px;overflow:auto}
+.engineering .trace-row{white-space:normal;overflow-wrap:anywhere}
+.engineering .console-grid{align-items:start;min-height:0}
+.engineering .console-tools label:has(#traceFreeze){display:none}
+@media(min-width:1200px) and (min-height:700px){
+ .engineering{grid-template-rows:auto 445px auto auto auto}
+ .engineering .console-grid{min-height:0}
+}
+@media(max-width:900px){
+ .engineering .console-grid{grid-template-columns:minmax(0,1fr)}
+ .engineering .panel-title{font-size:12px}
+ .engineering>.panel-title{display:grid;grid-template-columns:1fr;justify-items:start}
+}
+/* One page scrollbar, not nested arrow/scroll controls in the engineering panel. */
+.engineering .sequence-wrap{height:400px;min-height:400px}
+.engineering .sequence-wrap svg{height:400px}
+.engineering .sequence-wrap svg text{letter-spacing:.4px}
+.engineering .sequence-wrap{height:var(--diagram-height,576px);min-height:0}
+.engineering .sequence-wrap svg{height:var(--diagram-height,576px)}
+.engineering{overflow:visible;align-self:start}
+.engineering .console-tools{overflow:visible}
+.allocation h3 small{display:block;text-align:center;margin:3px 0 0}
+.reconcile-scene .reconcile-body{margin:8px 12px;border:1px solid #48708a;border-radius:8px;background:#0b1423;padding:10px 12px}
+.reconcile-scene .allocation h3,.reconcile-scene .allocation-value{text-align:center;overflow-wrap:anywhere}
+#podHealth:empty{display:none}
+.engineering .evidence-note{overflow:visible}
+@media(min-width:1200px) and (min-height:700px){
+ body{height:auto;min-height:100dvh;overflow:auto;grid-template-rows:auto auto 220px auto}
+ /* Left maps must never inherit the event console's content height. */
+ main{align-self:start;height:max(760px,calc(100dvh - 110px));grid-template-rows:minmax(460px,1.3fr) minmax(260px,1fr)}
+ .engineering{grid-template-rows:auto var(--diagram-height,576px) auto auto auto;overflow:visible}
+}
+/* Controls belong to the left column, directly after Pullpiri Master.
+   Explicit placement prevents the event console from determining their row. */
+@media(min-width:1200px) and (min-height:700px){
+ /* Use the document viewport as the sticky scroll container. A height:auto
+    body with overflow:auto can strand Chrome's sticky header during reflow. */
+ html{height:auto;min-height:100%}
+ body{overflow:visible}
+ header{grid-row:1;grid-column:1/-1}
+ body{grid-template-rows:auto 220px auto}
+ .reconcile-scene{grid-row:2}
+ .engineering{grid-row:3}
+ main{grid-row:2/4;height:max(780px,calc(100dvh - 65px));grid-template-rows:minmax(300px,1.3fr) minmax(240px,1fr) auto;overflow:visible}
+ main>.toolbar{grid-column:1;grid-row:3;padding:10px 12px;gap:8px 12px}
+}
+.toolbar #speed{width:72px}
+.toolbar .run-actions button{min-width:60px}
+
+/* The right grid item must not size its parent from retained trace content.
+   Its row stretches to the left controls; long regions scroll inside it. */
+.trace-context{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;min-height:0;border-top:1px solid var(--line)}
+.trace-context.has-yaml-history{grid-template-columns:minmax(0,1fr) minmax(240px,40%)}
+.yaml-history{min-width:0;min-height:0;overflow:auto;border-left:1px solid var(--line);background:#0d1c2c;padding:10px;font-size:12px;line-height:1.5}
+.yaml-history[hidden]{display:none}
+.yaml-history h3{margin:0;color:var(--green);font-size:14px}
+.yaml-history h3 small{display:block;font-size:12px;font-weight:400}
+.yaml-history button{font-size:12px;padding:6px 8px}
+#yamlSubmissionList{display:grid;gap:6px;max-height:180px;overflow:auto}
+.yaml-submission{text-align:left;overflow-wrap:anywhere}
+.yaml-submission b,.yaml-submission small{display:block}
+.yaml-submission[aria-pressed="true"]{border-color:var(--green)}
+#yamlContentDetails{margin-top:10px}
+#yamlContentTitle{cursor:pointer;overflow-wrap:anywhere}
+#yamlContent{white-space:pre;overflow:auto;max-height:360px;background:#091321;padding:10px;font:12px/1.5 ui-monospace,monospace}
+#yamlContent .yaml-qos-added,.yaml-qos-legend{color:#ff737f}
+#yamlDialog{width:min(1100px,94vw);max-height:90dvh;padding:20px;background:var(--panel);color:#eaf2ff;border:1px solid #57718e;border-radius:12px}
+#yamlDialog::backdrop{background:#000a}
+.yaml-dialog-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.yaml-dialog-header h2{font-size:17px;margin:0;overflow-wrap:anywhere;min-width:0}
+#yamlDialogClose{flex-shrink:0}
+#yamlDialog #yamlContent{max-height:65dvh;margin-bottom:0}
+.reconcile-scene .reconcile-body{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+/* Keep the footer note inside the fixed height even when app names and summaries wrap. */
+.reconcile-scene .reconcile-body{min-height:0;min-width:0;overflow:auto}
+/* Keep the note to one line, but let long errors remain readable inside the panel. */
+.reconcile-scene .reconcile-bottom{min-height:0;min-width:0;overflow:auto;align-items:flex-start}
+/* Allow wrapping so the strong min-width does not hide the note on narrow screens. */
+.reconcile-scene .reconcile-bottom #visualCaption{min-width:0;font-size:11px;line-height:1.4;overflow-wrap:anywhere}
+@media(max-width:650px){.reconcile-scene .reconcile-body{grid-template-columns:minmax(0,1fr)}}
+/* On desktop, reserve the summary area first and give the remaining height to the content. */
+@media(min-width:1200px) and (min-height:700px){
+ .reconcile-scene{grid-template-rows:33px minmax(0,1fr) 30px}
+}
+.qos-runtime{min-width:0;min-height:0;overflow:auto;border-left:1px solid var(--line);background:#0d1c2c;padding:10px;font-size:12px;line-height:1.5}
+.qos-runtime h3{margin:0 0 12px;color:var(--green);font-size:14px}
+.qos-runtime h3 small{display:block;font-size:12px;font-weight:400}
+.qos-runtime dl{margin:0}
+.qos-runtime dt{color:var(--muted);margin-top:10px;font-size:11px}
+.qos-runtime dd{margin:3px 0 0;overflow-wrap:anywhere;font-family:ui-monospace,monospace}
+.qos-runtime .runtime-pipeline{border-top:1px solid var(--line);padding-top:10px;color:#a6c8ef}
+.qos-runtime .runtime-note{color:var(--muted);font-size:11px}
+.engineering .trace-context .sequence-wrap{height:auto;min-height:0;overflow:auto}
+.engineering .trace-context .sequence-wrap svg{width:100%;min-width:640px;height:var(--diagram-height,576px);max-height:none}
+@media(min-width:1200px) and (min-height:700px){
+ .engineering{contain:size;align-self:stretch;min-height:0;margin:0;overflow:hidden;align-content:stretch;
+   grid-template-rows:auto minmax(0,1.6fr) auto minmax(110px,.7fr) auto}
+ .engineering>.panel-title{flex-wrap:nowrap;align-items:center}
+ .engineering #traceCycle{max-width:52%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .engineering .console-tools{min-height:0;padding:6px 10px;gap:5px 10px;overflow:auto;max-height:82px}
+ .engineering .console-grid{height:100%;min-height:0;align-items:stretch}
+ .engineering .trace-console,.engineering .trace-payload{height:100%;max-height:none;min-height:0;overflow:auto}
+ .engineering .evidence-note{min-height:0;overflow:auto;max-height:110px}
+ .engineering .evidence-note[open]{position:static;align-self:stretch;box-shadow:none}
+}
+@media(max-width:1199px), (max-height:699px){
+ .engineering .trace-context{grid-template-columns:minmax(0,1fr)}
+ .yaml-history{border-left:0;border-top:1px solid var(--line);max-height:650px}
+ .engineering .trace-context .sequence-wrap{height:var(--diagram-height,576px)}
+ .qos-runtime{border-left:0;border-top:1px solid var(--line);overflow:visible}
+ .qos-runtime dl{display:grid;grid-template-columns:minmax(110px,1fr) minmax(0,2fr);gap:8px 12px}
+ .qos-runtime dt,.qos-runtime dd{margin:0}
+ .qos-runtime .runtime-pipeline{line-height:1.7}
+}
+
+ .trace-views{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;min-width:0;overflow:hidden}
+ .trace-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:6px;border-bottom:1px solid var(--line);background:#101b2c}
+ .trace-tabs button{font-size:12px;padding:6px 8px;border-radius:5px}
+ .trace-tabs button[aria-selected="true"]{background:#1c4c66;border-color:var(--blue);color:#ddf8ff}
+ .trace-view{min-width:0;min-height:0;overflow:auto}
+ .trace-view[hidden]{display:none!important}
+ .architecture-wrap{background:#0b1423;padding:8px;font-size:12px}
+ .architecture-legend{font-size:11px;color:var(--muted);line-height:1.4;margin-bottom:8px}
+ .architecture-lanes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .architecture-lane{min-width:0}
+ .architecture-lane h3{font-size:12px;margin:0 0 6px;color:#b8cbe4}
+ .architecture-route-grid{display:grid;grid-template-columns:minmax(0,1fr) 14px minmax(0,1fr);gap:4px;align-items:center}
+ .arch-node{display:block;width:100%;min-width:0;min-height:0;text-align:left;border-radius:6px;padding:6px 7px;font-size:12px;line-height:1.35;background:#15273c;color:#d9e7f8;border:1px solid #3d5977;transition:background-color .1s,color .1s}
+ .arch-node b,.arch-node small{display:block;overflow-wrap:anywhere}
+ .arch-node small{font-size:11px;color:var(--muted);margin-top:2px}
+ .arch-node .node-log-state{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .static-route{color:#8192a9;font-size:11px;line-height:1.35;text-align:center;padding:3px 0;border-color:#35475e}
+ .route-wide{grid-column:1/-1}
+ .arch-daemon{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,2fr);gap:6px;margin:0 0 8px;padding:5px;border:1px dashed #429a7b;border-radius:7px;background:#10272c}
+ .daemon-modules{display:grid;grid-template-columns:minmax(0,1fr) 14px minmax(0,1fr) 14px minmax(0,1fr);gap:3px;margin-top:5px;align-items:center}
+ .daemon-modules .module-node{padding:5px;font-size:12px}
+ .daemon-modules .node-log-state{font-size:11px}
+ .observed-edge{color:#8192a9;text-align:center;font:14px monospace}
+ .code-reuse{display:block;grid-column:1/-1;color:var(--muted);font-size:11px;line-height:1.4;margin:0}
+ .kernel-node{text-align:center}
+ .health-dot{display:inline-block;min-width:15px;border-radius:50%;border:1px solid #8192a9;background:#223148;color:#b8cbe4!important;font:11px monospace;text-align:center}
+ .arch-node .health-dot{display:inline-block}
+ .daemon-health{font-size:11px;color:var(--muted)}
+ .arch-node.is-pulsing{background:#8ae7c2;color:#071b23;border-color:#d0ffe9}
+ .arch-node.is-pulsing small{color:#163847}
+ .arch-node.is-error{border:2px solid #ff737f}
+ .arch-node.is-selected{outline:2px solid var(--blue);outline-offset:-2px}
+ .observed-edge.is-pulsing{color:#a3ffdc;font-weight:bold;text-shadow:0 0 5px #67e8b3}
+ .observed-edge.is-error{color:#ff737f}
+ .trace-module-box.is-pulsing rect{fill:#8ae7c2;stroke:#d0ffe9}
+ .trace-module-box.is-pulsing text{fill:#071b23}
+ .trace-module-box.is-error rect{stroke:#ff737f;stroke-width:3}
+ .trace-module-box.is-selected rect{stroke:#61c7ff;stroke-width:3}
+ .message-arrow.is-pulsing line,.message-arrow.is-pulsing path{stroke:#c6ffe5;stroke-width:3}
+ .message-arrow.is-pulsing text{fill:#c6ffe5}
+ .message-arrow.is-selected text{fill:white}
+ .engineering #traceNodeClear[hidden]{display:none}
+ @media(max-width:1199px), (max-height:699px){
+  .trace-views{min-height:520px;grid-template-rows:auto minmax(0,1fr)}
+  .architecture-wrap{max-height:576px}
+ }
+ @media(max-width:600px){
+  .architecture-lanes{grid-template-columns:1fr}
+  .arch-daemon{grid-template-columns:minmax(0,1fr)}
+  .architecture-route-grid{grid-template-columns:minmax(0,1fr) 14px minmax(0,1fr)}
+ }
+ @media(prefers-reduced-motion:reduce){
+  .arch-node{transition:none}
+  .arch-node.is-pulsing{background:#244c45;color:#eaf2ff}
+  .arch-node.is-pulsing small{color:#b8d9cf}
+  .observed-edge.is-pulsing{text-shadow:none}
+ }
+
+ /* Overview gets the available area; optional details cannot size the page. */
+ .trace-context:has(#overviewTab[aria-selected="true"]){grid-template-columns:minmax(0,1fr)}
+ .trace-context:has(#overviewTab[aria-selected="true"])>#qosDaemon{display:none}
+ .payload-details{min-width:0;min-height:0;height:100%;overflow:hidden;background:#101b2c}
+ .payload-details summary{cursor:pointer;padding:6px 8px;font-size:11px}
+ .payload-details[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
+ .payload-details:not([open]) .trace-payload{display:none}
+ .payload-details[open] .trace-payload{height:100%;min-height:0;overflow:auto}
+ .engineering .console-grid:has(.payload-details:not([open])){grid-template-columns:minmax(0,1fr) auto}
+ .architecture-wrap [data-observed="false"] .node-log-state{display:none}
+ @media(min-width:1200px) and (min-height:700px){
+  .engineering{grid-template-rows:auto minmax(0,1fr) auto minmax(70px,.18fr) auto}
+  .engineering:has(#payloadDetails[open]){grid-template-rows:auto minmax(0,1.7fr) auto minmax(130px,.6fr) auto}
+  .engineering .console-tools{padding:5px 8px;gap:4px 8px}
+  .engineering .console-tools>.trace-legend{display:none}
+  .architecture-wrap{padding:4px}
+  .architecture-wrap .arch-node{padding:4px 5px}
+  .architecture-lane h3{margin-bottom:3px}
+  .architecture-legend{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:5px}
+  .architecture-wrap .static-route{padding:2px 0}
+ }
+ @media(min-width:1200px) and (max-width:1600px){
+  .architecture-wrap .arch-node:not(.module-node)>small{display:none}
+  .architecture-wrap .code-reuse{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .architecture-wrap .arch-node{padding:4px 5px}
+  .architecture-wrap .kernel-node>small{display:none}
+  .architecture-wrap .arch-daemon{margin-bottom:5px;gap:4px;padding:4px}
+  .engineering:not(:has(#payloadDetails[open])){grid-template-rows:auto minmax(0,1fr) auto minmax(48px,.12fr) auto}
+  .trace-tabs{padding:4px}
+  .trace-tabs button{padding:4px 7px}
+  .architecture-wrap{padding:4px}
+  .architecture-legend{margin-bottom:3px}
+  .architecture-lane h3{margin-bottom:3px}
+ }
+#traceCollectionError[hidden]{display:none}
+.deployment-playback{padding:5px 7px;margin-bottom:5px;background:#143447;border:1px solid #43758d;border-radius:5px;color:#bcecff;font:11px/1.4 ui-monospace,monospace;overflow-wrap:anywhere;min-height:26px}
+.architecture-wrap .arch-daemon{display:none}
+.architecture-wrap .architecture-lanes{grid-template-columns:minmax(0,.8fr) minmax(0,1.5fr)}
+.architecture-wrap .arch-node.is-pulsing{box-shadow:0 0 12px #67e8b355}
+@media(max-width:600px){.architecture-wrap .architecture-lanes{grid-template-columns:1fr}}
+.realtime-fill{background:#bc9bff;width:0}
+.application-monitor table{width:100%;border-collapse:collapse;font-size:11px;font-variant-numeric:tabular-nums}
+.application-monitor th,.application-monitor td{text-align:left;padding:5px 4px;border-bottom:1px solid var(--line)}
+.application-monitor th{color:var(--muted);font-weight:500}
+.application-monitor{overflow-x:auto}
+.allocation-track div{font-size:10px;white-space:nowrap}
+.driving-comparison .service-downloads .stat{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 7px;min-width:0;line-height:1.3}
+.driving-comparison .service-downloads .stat small{font-size:11px;white-space:nowrap}
+.driving-comparison .service-downloads .stat strong{font-size:12px;margin:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.application-monitor>small{display:block;font-size:10px;line-height:1.4;margin-top:5px}
+.reconcile-scene:has(#actualRealtime) .allocation-track div{font-size:0}
+.reconcile-scene:has(#actualRealtime) .allocation-value{font-size:11px;line-height:1.5}
+.driving-comparison .service-downloads{grid-template-columns:1fr!important;align-content:center;gap:3px;padding:5px;min-height:0}
+.allocation-legend{display:flex;justify-content:center;gap:8px;margin-top:5px;font-size:10px;flex-wrap:wrap}
+dialog{color:#eaf2ff;background:#131e30;border:1px solid #57718e;border-radius:12px;width:460px;max-width:95vw;max-height:85vh;overflow:auto;font-size:12px}
+dialog::backdrop{background:#0009}#configDialog label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:7px 0}#configDialog input{width:130px;font-size:12px;padding:5px}
+.runtime-nodes{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}.runtime-nodes>small{width:100%}.runtime-node{font-size:10px;padding:5px;max-width:190px;overflow-wrap:anywhere}.runtime-node b,.runtime-node small{display:block}
+#runtimeLogDetail{font:11px/1.4 monospace;white-space:pre-wrap;overflow-wrap:anywhere;padding:8px;margin:0}
+.runtime-lane{width:100%;display:flex;gap:5px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:5px}
+.runtime-lane h3{width:100%;margin:0;font-size:11px;color:var(--muted)}
+.runtime-step{font-size:11px;padding:6px;flex:1 1 125px;min-width:0;text-align:left}
+.runtime-step b,.runtime-step small{display:block;overflow-wrap:anywhere}
+.runtime-step.is-pulsing{background:#8ae7c2;color:#071b23;border-color:#d0ffe9}
+.runtime-step.is-error{border-color:#ff737f}
+.runtime-nodes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin-top:4px}
+.runtime-nodes>small,.runtime-nodes .runtime-lane{grid-column:1/-1}
+.runtime-nodes>small{font-size:10px}
+.runtime-nodes .runtime-lane{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding-top:2px}
+.runtime-nodes .runtime-lane h3,.runtime-nodes .runtime-step small{display:none}
+.runtime-nodes .runtime-step{padding:3px 5px;font-size:10px}
+.ad-legend{color:#67e8b3}.realtime-legend{color:#bc9bff}.ivi-legend{color:#f9d56e}
+[hidden]{display:none!important}
+#traceCollectionError{min-width:0;overflow-wrap:anywhere}
+#traceCollectionDetails{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0}
+#configDialog{width:1000px;max-width:calc(100vw - 24px);padding:12px;font-size:12px;max-height:calc(100vh - 24px);line-height:1.2}
+#configDialog form{display:grid;grid-template-columns:1.2fr 1fr;gap:6px 10px}
+#configDialog h2,#configDialog .config-intro,#configDialog .config-applications,#configDialog .failure,#configDialog .config-actions{grid-column:1/-1}
+#configDialog h2{margin:0;font-size:18px}
+#configDialog .config-intro,#configDialog .config-help{color:var(--muted);line-height:1.35;margin:2px 0 6px;font-size:11px}
+#configDialog .config-intro{display:none}
+#configDialog fieldset{border:1px solid #3c526f;border-radius:8px;margin:0;padding:8px;min-width:0}
+#configDialog legend{color:#d9e7f8;font-weight:650;padding:0 7px}
+.config-app-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.config-radio-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.config-app-card,.config-radio-cards>section{background:#0e192a;border:1px solid #33475d;border-radius:6px;padding:8px;min-width:0;margin:0}
+.config-app-card.ad{border-top:3px solid #67e8b3}.config-app-card.realtime{border-top:3px solid #bc9bff}.config-app-card.ivi{border-top:3px solid #f9d56e}
+#configDialog h3{margin:0 0 5px;font-size:13px;overflow-wrap:anywhere}
+#configDialog label{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;margin:4px 0;font-size:11px;line-height:1.2}
+#configDialog .config-app-card label{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:6px}
+#configDialog .config-app-card label:has(input[type="text"]),#configDialog .config-app-card label:has(select){grid-template-columns:minmax(0,1fr)}
+#configDialog label:has(input[type="checkbox"]){display:flex;justify-content:space-between;align-items:center}
+#configDialog input,#configDialog select{width:100%;min-width:0;font:inherit;padding:4px 6px;height:27px}
+#configDialog select{margin:0}
+#configDialog input[type="checkbox"]{width:16px;height:16px;justify-self:end;accent-color:#67e8b3;padding:0}
+#configDialog input:disabled{opacity:.5}
+#configDialog label span{font-size:11px;color:#bdcfe5}
+#configDialog .config-driving{display:block}
+#configDialog .config-coverage{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px}
+@media(min-width:901px){
+ #configDialog .config-app-card{padding:6px}
+ #configDialog .config-app-card label{margin:3px 0}
+ #configDialog .config-driving label{margin:4px 0}
+ #configDialog .config-driving h3{margin:3px 0}
+}
+#configDialog .config-driving label{display:grid;grid-template-columns:1fr 100px;align-items:center;margin:8px 0}
+#configDialog .config-radio-cards label{grid-template-columns:minmax(0,1fr) 65px;align-items:center;gap:6px}
+#configDialog .config-driving .config-help{grid-column:1/-1}
+/* DDS speed profile fields share two columns so the dialog keeps its no-scroll layout. */
+#configDialog .config-driving{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px}
+#configDialog .config-driving>legend,#configDialog .config-driving>h3,#configDialog .config-driving>.config-coverage,#configDialog .config-driving>.config-help{grid-column:1/-1}
+#configDialog .config-driving label{grid-template-columns:minmax(0,1fr) 70px;margin:1px 0}
+.config-actions{display:flex;justify-content:flex-end;gap:8px;position:sticky;bottom:-14px;padding:8px 0 0;background:#131e30;border-top:1px solid #33475d}
+#configDialog .config-app-card small{display:block;font-size:10px;line-height:1.3}
+#configDialog .failure:empty{display:none}
+.config-app-card.deadline{border-top:3px solid #fbbf24}
+@media(max-width:900px){
+ .config-app-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #configDialog form{grid-template-columns:1fr}
+}
+.application-monitor .bandwidth-original{background:#f9d56e0c}
+.application-monitor .bandwidth-qos{background:#67e8b310}
+.application-monitor .bandwidth-groups th{font-size:11px;font-weight:700;padding:8px 5px;border-bottom:2px solid #53677e}
+.application-monitor .bandwidth-groups .bandwidth-original{color:#f9d56e;border-bottom-color:#c3a958}
+.application-monitor .bandwidth-groups .bandwidth-qos{color:#67e8b3;border-bottom-color:#4baf88}
+.application-monitor tr>:nth-child(3),.application-monitor tr>:nth-child(5){border-left:2px solid #42546b}
+.application-monitor .bandwidth-groups>:nth-child(3){border-left:2px solid #42546b}
+@media(max-width:650px){
+ #configDialog{padding:14px}
+ .config-app-cards,.config-radio-cards{grid-template-columns:1fr}
+ #configDialog .config-driving{grid-template-columns:1fr}
+ .config-actions{bottom:-14px}
+}
+ @media(min-width:1200px) and (max-width:1350px){
+  .architecture-wrap .code-reuse{display:none}
+  .architecture-wrap .arch-node{padding:2px 5px}
+  .architecture-wrap .static-route{padding:1px 0}
+  .architecture-wrap .architecture-route-grid{row-gap:3px}
+  .architecture-wrap .arch-daemon{margin-bottom:3px}
+ }
+@media(min-width:1200px){
+ .architecture-wrap .architecture-legend{font-size:10px;line-height:1.2;margin-bottom:3px}
+ .deployment-playback{padding:3px 5px;margin-bottom:3px;min-height:22px;font-size:10px}
+ .architecture-wrap .architecture-route-grid{gap:2px;grid-template-columns:minmax(0,1fr) 12px minmax(0,1fr)}
+ .architecture-wrap .arch-node{font-size:11px;line-height:1.2;padding:3px 5px}
+ .architecture-wrap .static-route{font-size:10px;line-height:1.2;padding:1px 0}
+ .architecture-wrap .runtime-step{line-height:1.2;padding:2px 4px}
+}
+/* Compact direction selector next to the CONFIG intro */
+/* Direction selector overlays the right end of the section title row so it adds no height. */
+#configDialog .config-applications{position:relative}
+#configDialog .config-direction{position:absolute;right:10px;top:-11px;display:inline-flex;align-items:center;font-weight:400;background:#131e30;padding:0 6px}
+#configDialog .config-direction label{display:inline-flex;flex-direction:row;align-items:center;gap:6px;margin:0}
+#configDialog .config-direction select{width:auto;height:20px;padding:0 4px;font-size:11px}
+
+
+/* Event Console tool row: one font size and control height. */
+.engineering .console-tools,.engineering .console-tools b,.engineering .console-tools label,.engineering .console-tools small{font-size:11px}
+.engineering .console-tools select,.engineering .console-tools button,.engineering #traceLevel{height:26px;font-size:11px;box-sizing:border-box}
+
+/* CONFIG: right-aligned numbers; labels stay on one line next to compact inputs. */
+#configDialog input[type="number"]{text-align:right}
+#configDialog label span{white-space:nowrap}
+#configDialog .config-app-card label:has(input[type="number"]){grid-template-columns:minmax(0,1fr) 58px}
+#configDialog .config-driving label{grid-template-columns:minmax(0,1fr) 64px}
+#configDialog .config-radio-cards label{grid-template-columns:minmax(0,1fr) 64px}
+#configDialog .config-generator{grid-column:1/-1}
+#configDialog .config-gen-card label{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+/* Traffic Generator cards: label and control on one row, compact so CONFIG still fits without scrolling. */
+#configDialog .config-app-card.config-gen-card label,#configDialog .config-app-card.config-gen-card label:has(select),#configDialog .config-app-card.config-gen-card label:has(input[type="number"]){grid-template-columns:minmax(0,1fr) 78px;margin:2px 0}
+#configDialog .config-gen-card{padding:5px 6px}
+#configDialog .config-gen-card h3{margin:0 0 3px}
+#configDialog .config-gen-card select,#configDialog .config-gen-card input{height:24px}
+/* Supporting services: centered labels. */
+.runtime-nodes .runtime-step,.runtime-nodes .runtime-step b{text-align:center}
+.runtime-nodes>small{text-align:center}
+/* QoS settings panel: no empty bottom row. When there is no caption or error, the graph uses the whole panel (no scrollbar). */
+.reconcile-scene:has(#visualCaption:empty):has(#syncCount:empty){grid-template-rows:33px minmax(0,1fr)}
+.reconcile-scene:has(#visualCaption:empty):has(#syncCount:empty) .reconcile-bottom{display:none}
+.reconcile-scene .reconcile-body{align-content:center}
+/*
+* SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
+* SPDX-License-Identifier: Apache-2.0
+*/
+/* Consistent cards and balanced space for the overview and event inspector. */
+.architecture-wrap .architecture-lanes{grid-template-columns:minmax(230px,.85fr) minmax(0,1.65fr);gap:16px;align-items:start}
+.architecture-wrap .architecture-lane{padding:10px;border:1px solid #293e55;border-radius:8px;background:#101d2d}
+.architecture-wrap .architecture-lane h3{margin:0 0 10px;font-size:12px;line-height:1.4}
+.architecture-wrap .architecture-route-grid{column-gap:5px;row-gap:7px;grid-template-columns:minmax(0,1fr) 16px minmax(0,1fr)}
+.architecture-wrap .arch-node{min-height:34px;padding:7px 8px;font-size:12px;line-height:1.35;display:flex;flex-direction:column;justify-content:center}
+.architecture-wrap .arch-node b{line-height:1.35}
+/* Unlike brief log highlights, the activity state stays lit while transfer is in progress. */
+.architecture-wrap .arch-node.is-communicating{background:#163e36;border-color:var(--green);box-shadow:0 0 10px #67e8b355}
+/* Keep the activity indicator even after log highlights end or with reduced motion. */
+.architecture-wrap .arch-node.is-communicating:not(.is-error){color:#d6fff0;outline:1px solid var(--green);animation:none}
+.architecture-wrap .static-route{padding:3px 0;font-size:11px;line-height:1.45;white-space:normal;overflow-wrap:anywhere}
+.architecture-wrap .kernel-node{margin-top:4px;min-height:34px}
+.architecture-wrap .kernel-route{margin-top:7px}
+.architecture-wrap .runtime-nodes{gap:5px;margin-top:10px}
+.architecture-wrap .runtime-node{padding:5px 8px;font-size:11px;min-height:26px}
+.engineering .console-tools{gap:7px 10px;padding:8px 10px;border-top:1px solid var(--line)}
+.engineering .console-tools>small{min-width:0;white-space:normal}
+.engineering .console-grid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:stretch}
+.engineering .payload-details{border-left:1px solid var(--line)}
+.engineering .trace-payload{white-space:pre;overflow-wrap:normal;word-break:normal;overflow:auto;font:12px/1.6 ui-monospace,monospace}
+.engineering .trace-console{font:12px/1.6 ui-monospace,monospace}
+@media(min-width:1200px) and (min-height:700px){
+ .engineering:has(#overviewTab[aria-selected="true"]){grid-template-rows:auto minmax(0,1fr) auto minmax(155px,.8fr) auto}
+ .engineering .architecture-wrap{max-height:none;overflow:auto;padding:10px}
+ .engineering .trace-context{overflow:hidden}
+ .engineering .architecture-legend{font-size:11px;line-height:1.4;margin-bottom:6px}
+ .engineering .deployment-playback{font-size:11px;padding:5px 7px;margin-bottom:10px}
+}
+@media(min-width:1200px) and (max-width:1600px){
+ .architecture-wrap .architecture-lanes{grid-template-columns:minmax(180px,.75fr) minmax(0,1.65fr);gap:10px}
+ .architecture-wrap .architecture-lane{padding:8px}
+ .architecture-wrap .arch-node{min-height:30px;padding:5px 6px;font-size:11px}
+}
+@media(max-width:1199px){
+ .architecture-wrap .architecture-lanes{grid-template-columns:minmax(0,1fr)}
+ .engineering .trace-context{height:auto;max-height:none}
+ .engineering .architecture-wrap{max-height:none}
+}
+@media(max-width:650px){
+ .engineering .console-grid{grid-template-columns:minmax(0,1fr)}
+ .engineering .payload-details{border-left:0;border-top:1px solid var(--line)}
+ .engineering .payload-details[open]{height:240px}
+}
+@media(min-width:1200px) and (min-height:700px){
+ .engineering:has(#overviewTab[aria-selected="true"]){grid-template-rows:auto minmax(0,1.5fr) auto minmax(145px,.65fr) auto}
+ .architecture-wrap .arch-node>small{display:none}
+ .architecture-wrap .architecture-route-grid{align-items:stretch;row-gap:5px}
+ .architecture-wrap .observed-edge{align-self:center}
+ .architecture-wrap .arch-node{min-height:30px;padding:5px 7px}
+ .architecture-wrap .architecture-lane h3{margin-bottom:7px}
+}
+/*
+* SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
+* SPDX-License-Identifier: Apache-2.0
+*/
+/* Overview is content-sized: the kernel must never be hidden in a nested scroller. */
+.engineering:has(#overviewTab[aria-selected="true"]){contain:none;align-self:start;overflow:visible;grid-template-rows:auto auto auto minmax(180px,1fr) auto}
+.engineering:has(#overviewTab[aria-selected="true"]) .trace-context,
+.engineering:has(#overviewTab[aria-selected="true"]) .trace-views{height:auto;min-height:0;overflow:visible}
+.engineering .architecture-wrap{height:auto;max-height:none;overflow:visible;padding:8px}
+.architecture-wrap .architecture-legend{font-size:11px;line-height:1.3;margin-bottom:4px}
+.architecture-wrap .deployment-playback{padding:4px 6px;margin-bottom:7px;min-height:0;font-size:10px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.architecture-wrap .architecture-lanes{gap:10px;grid-template-columns:minmax(200px,.8fr) minmax(0,1.8fr)}
+.architecture-wrap .architecture-lane{padding:7px}
+.architecture-wrap .architecture-lane h3{font-size:12px;margin:0 0 6px}
+.architecture-wrap .architecture-route-grid{gap:3px;align-items:stretch}
+.architecture-wrap .arch-node{min-height:26px;padding:4px 6px;font-size:12px;line-height:1.25}
+.architecture-wrap .arch-node>small{display:none}
+.architecture-wrap .static-route{font-size:11px;line-height:1.3;padding:2px 0}
+.architecture-wrap .kernel-route{margin-top:5px}
+.architecture-wrap .kernel-node{margin-top:2px;min-height:28px}
+.architecture-wrap .runtime-nodes{margin-top:6px;gap:3px}
+.architecture-wrap .runtime-node{min-height:22px;padding:3px 6px;font-size:10px}
+.engineering:has(#overviewTab[aria-selected="true"]) .console-grid{height:220px;min-height:180px}
+@media(max-width:1199px){
+ .architecture-wrap .architecture-lanes{grid-template-columns:minmax(0,1fr)}
+}
+/* Equal lanes, equal component boxes; remaining panel height belongs to the console. */
+.architecture-wrap .architecture-lanes{align-items:stretch}
+.architecture-wrap .architecture-lane{display:flex;flex-direction:column}
+.architecture-wrap .architecture-route-grid{align-items:stretch;grid-auto-flow:row}
+.architecture-wrap .arch-node{height:34px;min-height:34px;max-height:34px;padding:4px 6px}
+.architecture-wrap .arch-node b{font-size:11px;line-height:13px}
+.architecture-wrap .kernel-node{height:34px;min-height:34px;max-height:34px}
+.architecture-wrap .architecture-lane>.static-route{height:20px;min-height:20px;padding:2px 0;box-sizing:border-box}
+@media(min-width:1200px) and (min-height:700px){
+ .engineering:has(#overviewTab[aria-selected="true"]){align-self:stretch;grid-template-rows:auto auto auto minmax(160px,1fr) auto}
+ .engineering:has(#overviewTab[aria-selected="true"]) .console-grid{height:100%;min-height:160px}
+}
+.architecture-wrap .arch-node{align-items:center;justify-content:center;text-align:center}
+.architecture-wrap .architecture-lane h3{text-align:center}
+.architecture-wrap .runtime-node{text-align:center}
+.architecture-wrap .architecture-route-grid>.observed-edge,
+.architecture-wrap .architecture-route-grid>.static-route{align-self:center;text-align:center}
+@media(min-width:1200px) and (min-height:700px){
+ main{height:100%;min-height:max(870px,calc(100dvh - 65px))}
+ .engineering:has(#overviewTab[aria-selected="true"]){contain:size;min-height:640px;height:auto;overflow:hidden;grid-template-rows:auto auto auto minmax(120px,1fr) auto}
+ .engineering:has(#overviewTab[aria-selected="true"]) .console-grid{min-height:0;height:100%;overflow:hidden}
+ .engineering:has(#overviewTab[aria-selected="true"]) .trace-console,
+ .engineering:has(#overviewTab[aria-selected="true"]) .trace-payload{height:100%;min-height:0;overflow:auto}
+}
+@media(min-width:1200px){
+ .engineering .architecture-wrap .architecture-lanes{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* Keep the driving maps independent of trace content; never use percentage height here. */
+@media(min-width:1200px) and (min-height:700px){
+ main{height:max(790px,calc(100dvh - 65px));min-height:0}
+ .engineering:has(#overviewTab[aria-selected="true"]){contain:size;min-height:560px;grid-template-rows:auto auto auto minmax(90px,1fr) auto}
+ .engineering .architecture-wrap{padding:5px 7px}
+ .engineering .architecture-lane{padding:5px 6px}
+ .engineering .architecture-lane h3{margin:0 0 3px;font-size:11px;line-height:14px}
+ .engineering .architecture-lane>.static-route{height:16px;min-height:16px;padding:0;line-height:16px}
+ .engineering .architecture-route-grid{gap:2px 4px}
+ .engineering .architecture-wrap .arch-node{height:26px;min-height:26px;max-height:26px;padding:2px 4px}
+ .engineering .architecture-wrap .arch-node b{font-size:11px;line-height:12px}
+ .engineering .architecture-wrap .static-route{font-size:10px;line-height:13px;padding:1px 0}
+ .engineering .architecture-wrap .kernel-node{height:28px;min-height:28px;max-height:28px}
+ .engineering .architecture-wrap .kernel-route{margin-top:3px}
+ .engineering .architecture-wrap .deployment-playback{padding:3px 5px;margin-bottom:5px;font-size:10px}
+ .engineering .architecture-wrap .architecture-legend{font-size:10px;margin-bottom:3px}
+ .engineering .architecture-wrap .runtime-nodes{margin-top:4px;gap:2px}
+ .engineering .architecture-wrap .runtime-node{padding:2px 5px;min-height:20px}
+ .engineering .console-tools{padding:5px 8px;gap:5px 8px}
+}
+.engineering:has(#overviewTab[aria-selected="true"]) .trace-views{grid-template-rows:auto auto}
+.engineering:has(#overviewTab[aria-selected="true"]) #traceOverview{min-height:max-content}

@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
+# SPDX-License-Identifier: Apache-2.0
+[Unit]
+Description=Pullpiri QoS Web (11832)
+[Service]
+Type=simple
+WorkingDirectory=@SIM_DIR@
+Environment=PULLPIRI_NETWORK_MODE=pullpiri
+Environment=PULLPIRI_QOS_SIM_ENDPOINT=http://127.0.0.1:50092
+Environment=PULLPIRI_RECEIVER_DIR=/run/pullpiri-qos/network
+ExecStart=/usr/bin/node @SIM_DIR@/server.js
+Restart=on-failure
+RestartSec=2
+[Install]
+WantedBy=default.target

@@ -21,6 +21,8 @@ function parse(text){
   return {host:url.hostname,port,url:url.origin};
 }
 function load(filename=process.env.PULLPIRI_WEB_CONFIG||path.join(__dirname,'config/web.conf')){
+  // Container convenience: LISTEN_URL takes precedence over the file (same validation).
+  if(process.env.LISTEN_URL)return parse('listen_url='+process.env.LISTEN_URL);
   return parse(fs.readFileSync(filename,'utf8'));
 }
 module.exports={parse,load};

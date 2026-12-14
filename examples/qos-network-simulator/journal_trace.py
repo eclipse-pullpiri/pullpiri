@@ -5,6 +5,7 @@ from collections import deque
 from datetime import datetime, timezone
 import json
 import hashlib
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -41,8 +42,12 @@ for name in ['apiserver','filtergateway','actioncontroller','qosnetworkmanager',
 def read_journal(cursor, lines, producer='qos', since_ms=None):
     source = PRODUCERS[producer]
     args = ['journalctl', '--output=json', '--no-pager', '--quiet', '--lines', str(lines)]
+    # Container mode: SimulatorControl and Web run in one container whose stdout goes to the journal.
+    sim_container = os.environ.get('PULLPIRI_QOS_SIM_CONTAINER')
     if source.get('container'):
         args += ['CONTAINER_NAME='+source['container']]
+    elif sim_container and producer in ('simulator', 'web'):
+        args += ['CONTAINER_NAME=' + sim_container]
     elif producer == 'web':
         args += ['_SYSTEMD_USER_UNIT=' + source['unit'],
                  '_UID=' + str(Path(__file__).resolve().parent.stat().st_uid)]

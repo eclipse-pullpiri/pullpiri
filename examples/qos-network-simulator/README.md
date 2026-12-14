@@ -75,6 +75,7 @@ for the meaning of each field. These settings control the simulator, not product
 ## Documentation
 
 1. [Installation and initial configuration](INSTALL_RUN.md): prerequisites, builds and first start.
+   For the Podman container, see [Running with Podman](container/CONTAINER.md).
 2. [Screens and CONFIG](CONFIGURATION.md): Model settings, branches and graph interpretation.
 3. [Product Network QoS](../../doc/guides/network-qos.md): interfaces, allocation examples and limits.
 4. [한국어 안내](README_KO.md): Korean walkthroughs, including submitted YAML.

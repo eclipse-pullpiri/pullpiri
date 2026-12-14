@@ -1,0 +1,46 @@
+# SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
+# SPDX-License-Identifier: Apache-2.0
+# Usage (root): sudo podman kube play container/pullpiri-qos-sim.kube.yaml
+#               sudo podman kube down container/pullpiri-qos-sim.kube.yaml
+# Edit PULLPIRI_WORKLOAD_NODE (settings.yaml host.name) and LISTEN_URL first.
+# Kube YAML cannot express mount propagation, so create the lab namespaces beforehand:
+#   container/run.sh lab-setup
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pullpiri-qos-sim
+spec:
+  hostNetwork: true
+  hostPID: true
+  restartPolicy: OnFailure
+  containers:
+    - name: control
+      image: localhost/pullpiri-qos-sim:v1
+      securityContext:
+        privileged: true
+      env:
+        # Podman names the container <pod>-<container>; the journal trace filters on it.
+        - name: PULLPIRI_QOS_SIM_CONTAINER
+          value: pullpiri-qos-sim-control
+        - name: PULLPIRI_WORKLOAD_NODE
+          value: aovran
+        - name: LISTEN_URL
+          value: http://localhost:11832
+        - name: PPQ_AUTO_SETUP
+          value: "0"
+      volumeMounts:
+        - {name: podman-sock, mountPath: /run/podman/podman.sock}
+        - {name: netns, mountPath: /run/netns}
+        - {name: qos-run, mountPath: /run/pullpiri-qos}
+        - {name: settings, mountPath: /etc/pullpiri/settings.yaml, readOnly: true}
+        - {name: journal, mountPath: /var/log/journal, readOnly: true}
+        - {name: journal-run, mountPath: /run/log/journal, readOnly: true}
+        - {name: machine-id, mountPath: /etc/machine-id, readOnly: true}
+  volumes:
+    - {name: podman-sock, hostPath: {path: /run/podman/podman.sock, type: Socket}}
+    - {name: netns, hostPath: {path: /run/netns, type: Directory}}
+    - {name: qos-run, hostPath: {path: /run/pullpiri-qos, type: DirectoryOrCreate}}
+    - {name: settings, hostPath: {path: /etc/pullpiri/settings.yaml, type: File}}
+    - {name: journal, hostPath: {path: /var/log/journal, type: DirectoryOrCreate}}
+    - {name: journal-run, hostPath: {path: /run/log/journal, type: DirectoryOrCreate}}
+    - {name: machine-id, hostPath: {path: /etc/machine-id, type: File}}

@@ -5,6 +5,36 @@ SPDX-License-Identifier: Apache-2.0
 
 # 설치, Web 접속 및 초기 설정
 
+## 0. 컨테이너로 실행 (권장)
+
+Web과 SimulatorControl은 특권 컨테이너 1개로 실행합니다. 상세 절차와 환경 변수는
+[Podman 실행 안내](container/CONTAINER_KO.md)를 참고하세요.
+
+```bash
+cd "$SIM/container"
+./build-images.sh   # control / qos-manager / vehicle-dds / worker 이미지 (root podman)
+./run.sh up         # http://localhost:11832
+./run.sh down
+```
+
+컨테이너는 **패키징 편의 기능이며 격리(sandbox)가 아닙니다.** 호스트의 network namespace, `tc`, iptables, Podman을
+그대로 사용하므로 호스트 의존성은 아래처럼 나뉩니다.
+
+| 구분 | 컨테이너가 대신함 (호스트 설치 불필요) | 호스트에 계속 필요 |
+|---|---|---|
+| 소프트웨어 | Node.js, Python 3, PyYAML, iproute2, ethtool, iptables, `podman-remote`, Rust 빌드 환경 | Podman 4+, root 권한(`sudo`), Docker/Podman 이미지 빌드 환경 |
+| 커널 | 없음 | network namespace, veth, bridge, PRIO, TBF, netem, u32, matchall, (선택) BBR |
+| 플랫폼 | 없음 | 실행 중인 Pullpiri(apiserver, ActionController, NodeAgent), `systemd/30-runtime-pods.conf` 적용, `/etc/pullpiri/settings.yaml` |
+| 소켓·경로 | 없음 | root Podman 소켓 `/run/podman/podman.sock`, `/run/netns`, `/run/pullpiri-qos`, 호스트 journal |
+| QoS Manager | 이미지 빌드만 | `pullpiri-qosnetworkmanager` 컨테이너는 플랫폼 설치(`PULLPIRI_QOS=on`)가 시작 |
+
+- Web 주소는 `config/web.conf`가 아니라 `LISTEN_URL`(기본 `http://localhost:11832`)로 지정합니다.
+  예: `LISTEN_URL=http://10.231.178.206:11832 ./run.sh up`
+- 호스트의 systemd 서비스(`pullpiri-qos-web`, `pullpiri-qos-simulator`)와 동시에 실행할 수 없습니다(50092, 11832 포트 충돌).
+  컨테이너를 쓰기 전에 두 서비스를 중지하세요.
+- 아래 1~5장은 컨테이너를 쓰지 않는 **수동/systemd 방식**입니다. 6장 이후(브라우저 설정, 동작 제한, 테스트)는 두 방식에 공통입니다.
+
+
 ## 1. 적용 범위와 준비사항
 
 이 예제는 이 브랜치의 QoS 변경을 포함한 Linux Pullpiri가 이미 배포된 환경을

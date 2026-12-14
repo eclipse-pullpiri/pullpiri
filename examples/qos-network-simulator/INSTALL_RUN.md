@@ -5,6 +5,36 @@ SPDX-License-Identifier: Apache-2.0
 
 # Installation and initial configuration
 
+## 0. Run in a container (recommended)
+
+The Web and SimulatorControl run in one privileged container. See
+[Running with Podman](container/CONTAINER.md) for details and environment variables.
+
+```bash
+cd "$SIM/container"
+./build-images.sh   # control / qos-manager / vehicle-dds / worker images (root podman)
+./run.sh up         # http://localhost:11832
+./run.sh down
+```
+
+The container is **packaging, not a sandbox.** It uses the host's network namespaces,
+`tc`, iptables and Podman, so the host dependencies split as follows.
+
+| Area | Provided by the container (no host install) | Still required on the host |
+|---|---|---|
+| Software | Node.js, Python 3, PyYAML, iproute2, ethtool, iptables, `podman-remote`, Rust build environment | Podman 4+, root (`sudo`), image build capability |
+| Kernel | none | network namespaces, veth, bridge, PRIO, TBF, netem, u32, matchall, (optional) BBR |
+| Platform | none | running Pullpiri (apiserver, ActionController, NodeAgent), `systemd/30-runtime-pods.conf` applied, `/etc/pullpiri/settings.yaml` |
+| Sockets/paths | none | root Podman socket `/run/podman/podman.sock`, `/run/netns`, `/run/pullpiri-qos`, host journal |
+| QoS Manager | image build only | the `pullpiri-qosnetworkmanager` container is started by the platform installer (`PULLPIRI_QOS=on`) |
+
+- Set the Web address with `LISTEN_URL` (default `http://localhost:11832`), not `config/web.conf`.
+  Example: `LISTEN_URL=http://10.231.178.206:11832 ./run.sh up`
+- It cannot run together with the systemd services (`pullpiri-qos-web`, `pullpiri-qos-simulator`): ports 50092 and 11832 conflict.
+  Stop both services before using the container.
+- Sections 1-5 below describe the **manual/systemd method** without a container. Section 6 onwards applies to both.
+
+
 ## 1. Scope and prerequisites
 
 This example requires a working Linux Pullpiri deployment with the QoS changes in

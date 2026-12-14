@@ -79,6 +79,7 @@ Web은 제품 QoS를 설명하고 비교하기 위한 Simulator이며 실제 서
 ## 문서 안내
 
 1. [설치 및 초기 설정](INSTALL_RUN_KO.md): 준비물, 빌드, 서비스 설정과 첫 실행 순서입니다.
+   Podman 컨테이너 실행은 [Podman 실행 안내](container/CONTAINER_KO.md)를 참고하세요.
 2. [화면과 CONFIG 사용법](CONFIGURATION_KO.md): 4가지 Model 유형의 설정, 비교군, 그래프를 읽는 방법입니다.
 3. [전송 YAML 조회](YAML_VIEW_KO.md): 실제 API 요청과 외부 Simulator 정보를 구분합니다.
 4. [제품 Network QoS](../../doc/guides/network-qos_KO.md): 제품 인터페이스와 지원 범위입니다.

@@ -1,0 +1,51 @@
+# SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
+# SPDX-License-Identifier: Apache-2.0
+# Build context: repository root (the root .dockerignore excludes **/target).
+#   sudo podman build --target control -t localhost/pullpiri-qos-sim:v1 \
+#     -f examples/qos-network-simulator/container/Containerfile .
+# Targets: control (Web + SimulatorControl), qos-manager, vehicle-dds.
+
+FROM docker.io/library/rust:1-bookworm AS builder
+RUN apt-get update && apt-get install -y --no-install-recommends protobuf-compiler \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY src ./src
+COPY examples/qos-network-simulator/ddsSimulator ./examples/qos-network-simulator/ddsSimulator
+RUN mkdir -p /out \
+    && cd /src/src && cargo build --release --locked -p qosnetworkmanager --bin qos-network-manager \
+    && cp target/release/qos-network-manager /out/ \
+    && cd /src/src/tools && cargo build --release --locked -p qos-network-client \
+    && cp target/release/qos-network-client /out/ \
+    && cd /src/examples/qos-network-simulator/ddsSimulator && cargo build --release --locked \
+    && cp target/release/dds-vehicle-sim target/release/qos-vehicle-bridge /out/
+
+# Image for the QoS Manager container (same content as deploy/Dockerfile.qos-manager).
+FROM docker.io/library/debian:trixie-slim AS qos-manager
+RUN apt-get update && apt-get install -y --no-install-recommends iproute2 iptables ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /out/qos-network-manager /pullpiri/
+ENTRYPOINT ["/pullpiri/qos-network-manager"]
+
+# Image for the DDS Publisher/Receiver Pods (same content as ddsSimulator/Dockerfile).
+FROM docker.io/library/debian:trixie-slim AS vehicle-dds
+COPY --from=builder /out/dds-vehicle-sim /out/qos-vehicle-bridge /app/
+ENTRYPOINT []
+
+# Control container: Web (server.js) + SimulatorControl, driving the HOST podman/netns/tc.
+FROM docker.io/library/debian:trixie-slim AS control
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        python3 python3-yaml nodejs iproute2 ethtool iptables ca-certificates \
+        podman-remote systemd \
+    && ln -sf /usr/bin/podman-remote /usr/local/bin/podman \
+    && rm -rf /var/lib/apt/lists/*
+COPY examples/qos-network-simulator /opt/qos-sim
+COPY --from=builder /out/qos-network-client /usr/local/bin/qos-network-client
+COPY examples/qos-network-simulator/container/entrypoint.sh /usr/local/bin/qos-sim-entrypoint
+RUN chmod 755 /usr/local/bin/qos-sim-entrypoint
+WORKDIR /opt/qos-sim
+ENV PULLPIRI_QOS_CLIENT=/usr/local/bin/qos-network-client \
+    PULLPIRI_RECEIVER_DIR=/run/pullpiri-qos/network \
+    PULLPIRI_NETWORK_MODE=pullpiri \
+    CONTAINER_HOST=unix:///run/podman/podman.sock \
+    PYTHONDONTWRITEBYTECODE=1
+ENTRYPOINT ["/usr/local/bin/qos-sim-entrypoint"]

@@ -65,7 +65,7 @@ hostNetwork: true
 terminationGracePeriodSeconds: 0
 containers:
   - name: antipinch
-    image: sdv.lge.com/demo/antipinch-core:1.0
+    image: antipinch-core:1.0
 "#;
         serde_yaml::from_str::<PodSpec>(yaml_data).expect("Failed to deserialize dummy PodSpec")
     }

@@ -21,7 +21,16 @@ COPY ./src/player/ /pullpiri/player/
 # Install build dependencies
 RUN apt update -y && \
     apt install -y libdbus-1-dev pkg-config protobuf-compiler libssl-dev \
-    clang libclang-dev llvm-dev build-essential cmake
+    clang libclang-dev llvm-dev build-essential cmake \
+    curl zstd ca-certificates
+
+# eBPF classifiers of qos-network-manager (built by its build.rs): nightly (build-std) + bpf-linker.
+# If this step is removed the build still succeeds, but the manager falls back to tc/iptables classifiers.
+ARG BPF_LINKER_VERSION=v0.13.0
+RUN rustup toolchain install nightly --profile minimal -c rust-src && \
+    case "$TARGETARCH" in arm64) BL=aarch64;; *) BL=x86_64;; esac && \
+    curl -sSfL "https://github.com/aya-rs/bpf-linker/releases/download/${BPF_LINKER_VERSION}/bpf-linker-${BL}-unknown-linux-musl.tar.zst" \
+      | tar --zstd -xpf - -C /usr/local/bin
 
 # Build binaries
 RUN cargo build --release

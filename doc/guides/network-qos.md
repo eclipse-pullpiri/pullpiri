@@ -19,7 +19,7 @@ targets, not guarantees of actual throughput or packet latency.
 ## How It Works
 
 - Model / Package → ActionController QoS validation → workload launch → `RegisterModel` → node-local QoS Manager
-- Model observations → `ReportObservations` → required-rate calculation → allocation → Linux PRIO / per-flow TBF / Model WAN IP filters on the WAN bridge
+- Model observations → `ReportObservations` → required-rate calculation → allocation → Linux PRIO / per-flow TBF on the WAN bridge, Model WAN IP eBPF classifier
 - Termination → `RemoveModel` → flow removal; final registration removal → root cleanup
 - External responsibilities: existing network topology, offered-load/progress reporting, optional capacity provider
 
@@ -70,7 +70,7 @@ spec:
       downlink: {targetBandwidthMbps: 80, downloadTargetBytes: 500000000}
       uplink: {targetBandwidthMbps: 20, uploadTargetBytes: 500000000}
   ```
-  Downlink is shaped on the WAN bridge (destination = Model WAN IP). Uplink is shaped on the `wanIf` interface; because the modem path applies source NAT, packets are classified before NAT with iptables `CLASSIFY` (source = Model WAN IP).
+  Downlink is shaped on the WAN bridge (destination = Model WAN IP). Uplink is shaped on the `wanIf` interface; because the modem path applies source NAT, packets are classified before NAT by eBPF programs (source = Model WAN IP; an ingress program marks the packet and the modem egress program selects the band).
 - `wanQoS` is declared on the `kind: Network` that the Model references through `resources.network`, so the workload (Model) and the resource it uses stay separate and `resources.network` remains the plain name string it always was. `wanQoS` sets the level and bandwidth inside the WAN; when omitted the Model is registered as BestEffort. `networkType: wan` marks a WAN Network; `wanQoS` on a Network without it is rejected. Non-WAN Networks (e.g. `dummy`) keep the existing path without QoS.
 - The WAN link is identified by `wanIf` (the modem-side interface), not by the Network name. Because the level differs per Model, each Model references its own Network; Networks with the same `wanIf` share one Podman network (`pullpiri-wan-<wanIf>`). Podman picks a free subnet for that network and the QoS Manager reads the gateway back. A node accepts one `wanIf`, so Networks with a different `wanIf` are rejected. When the vehicle has several links (for example Wi-Fi and 5G), the deployment bundles them behind one interface, such as a bridge, and names that interface as `wanIf`; the QoS Manager only sees that one interface.
 - QoS is a deployment property, so Model YAML is unchanged.
@@ -176,12 +176,31 @@ for the next version.
 
 | Item | Requirement |
 |---|---|
-| iproute2 | 5.5 or later; `tc -j qdisc show` must report numeric TBF `rate` values (verify with `tc -V`) |
-| Kernel (QoS Manager) | `CONFIG_NET_SCH_PRIO`, `CONFIG_NET_SCH_TBF`, `CONFIG_NET_CLS_U32`, `CONFIG_NET_CLS_MATCHALL`; Uplink also needs `CONFIG_NETFILTER_XT_TARGET_CLASSIFY` and `iptables` |
+| Kernel (QoS Manager) | `CONFIG_NET_SCH_PRIO`, `CONFIG_NET_SCH_TBF` |
+| eBPF classifier (default) | `CONFIG_BPF_SYSCALL`, `CAP_BPF` and `CAP_NET_ADMIN`; kernel 6.6 or later attaches through TCX, and the `cls_bpf` fallback for older kernels also needs `CONFIG_NET_SCH_INGRESS` (clsact) and `CONFIG_NET_CLS_BPF`; the image must be built with nightly and `bpf-linker` (`containers/Dockerfile` does) |
+| Fallback (no eBPF) | iproute2 5.5 or later, `CONFIG_NET_CLS_U32`, `CONFIG_NET_CLS_MATCHALL`; Uplink also needs `CONFIG_NETFILTER_XT_TARGET_CLASSIFY` and `iptables` |
 | Kernel (QoSNetworkSimulator only) | `CONFIG_NET_SCH_NETEM`; `CONFIG_TCP_CONG_BBR` when BBR is selected |
 | IP version | IPv4 only; IPv6 traffic on the QoS interface is not classified |
 
-With older iproute2, the TBF rate readback fails and every QoS registration is rejected.
+The eBPF classifier is used automatically when it is built into the image and BPF is permitted; otherwise, or with `PULLPIRI_QOS_CLASSIFIER=cli`, the manager falls back to `tc filter` and iptables. The mode in use is reported as `classifier` / `classifierAttach` (`tcx`, `cls_bpf` or `cli`) in the QoS state. With the fallback and an older iproute2, classifier setup fails and every QoS registration is rejected.
+
+### Kernel Control Cost
+
+The QoS Manager no longer starts `tc`, `iptables` or `nsenter` processes while it runs. Measured on one machine (Xeon w7-3445, kernel 6.8.2-rt11, one run per item, 4 Models, mean of 100 runs for the control path; packet path on a dummy device, median of 7 runs of 300k packets):
+
+| Control path (one observation cycle) | CLI | rtnetlink / eBPF | Ratio |
+|---|---|---|---|
+| Read qdiscs | 1327.7 us | 30.8 us | 1/43 |
+| Read Uplink rules (`iptables -S` vs. map read-back) | 952.9 us | 20.6 us | 1/46 |
+| Apply and verify Downlink classifiers (4 Models) | 7925.6 us | 26.7 us | 1/297 |
+| Apply and verify Uplink classifiers (4 Models) | 8389.7 us | 32.0 us | 1/262 |
+
+| Packet path (added cost per packet, 15 Models) | u32 filters | eBPF |
+|---|---|---|
+| Destination of the last Model | +164.7 ns | +29.7 ns |
+| Destination without a Model | +186.1 ns | +63.8 ns |
+
+u32 filters are walked in order, so their cost grows with the number of Models; the eBPF program does one map lookup (about 51 ns per run in the kernel, independent of the number of Models). With 4 Models the difference is inside the measurement noise. Results depend on hardware and kernel; measure on the target device.
 
 ### Separate the Simulator from the Service
 
@@ -204,7 +223,8 @@ multi-node QoS routing is implemented.
 - The QoS Manager talks to Podman only through an allow list (`podman_guard.rs`) that every request must pass: container/network inspection and network create/connect/disconnect. Container create/start/delete are refused, so only NodeAgent creates workloads. The allow list is enforced in code inside the Manager process, which therefore needs the Podman socket.
 
 ```ini
-# qos-network-manager (--pid=host to enter Model network namespaces, Podman socket mounted)
+# qos-network-manager (--pid=host to enter Model network namespaces, Podman socket mounted;
+# CAP_BPF is added by the install script only if the image contains the eBPF classifiers)
 PULLPIRI_QOS_NODE=vehicle-node-01
 PULLPIRI_QOS_LISTEN=127.0.0.1:50093
 PULLPIRI_QOS_PODMAN_SOCKET=/run/podman/podman.sock
@@ -221,8 +241,8 @@ The vehicle network (Podman default network) keeps a NAT path to the Internet, s
 Replace simulator CONFIG and the simulated clock with actual offered demand, cumulative
 received bytes and remaining business time. Deadline needs an approved download
 target and a valid `secondsLeft` for the real completion requirement. Provide a
-node-local reporter independent of the Web and refresh complete
-`ReportObservations` batches covering registered Models.
+node-local reporter independent of the Web and refresh
+`ReportObservations` batches covering every Deadline Model. Other Models may be omitted: an omitted Model gets no offered-demand adjustment, and its demand is the `targetBandwidthMbps` declared in `wanQoS` on the `kind: Network` (unknown, treated as saturated, if none was declared); the 5 s observation expiry applies only while a Deadline Model is registered.
 
 The wireless link capacity is expected to be estimated and reported by the 4G/5G modem: from the RI, DL/UL MCS, the allocated PRBs
 and the BLER it derives the maximum link capacity per direction (Downlink/Uplink) and reports it every second.
@@ -272,7 +292,7 @@ A Model has one `level`; bandwidth is declared per direction. Each declared dire
 | | Downlink (Internet -> Model) | Uplink (Model -> Internet) |
 |---|---|---|
 | Shaped on | WAN bridge, queue `7a:` | modem `wanIf` interface, queue `7b:` |
-| Classified by | destination IP = Model WAN IP | source IP = Model WAN IP (iptables `CLASSIFY`, before NAT) |
+| Classified by | destination IP = Model WAN IP (eBPF) | source IP = Model WAN IP (eBPF, before NAT) |
 | Budget | reported `downlinkCapacityMbps` | reported `uplinkCapacityMbps` |
 | Competes with | Models declaring Downlink | Models declaring Uplink |
 | Deadline goal | `downloadTargetBytes` | `uploadTargetBytes` |
@@ -323,5 +343,6 @@ spec:
 - **Uplink** uses `uplinkCapacityMbps` only (no Downlink fallback). 5% of the Uplink budget (min 1 Mbps) is kept for unclassified traffic such as host DNS/NTP and TCP ACKs of Downlink flows.
 - **One `wanIf` per node.** Several links must be bundled by the deployment (for example a bridge). How a flow is spread over the bundled links is outside the QoS Manager, and if the links differ a lot in speed the level order can be disturbed inside the bundle. Queues on a bridge or bonded device have not been verified on real hardware: the demo uses a single veth as `wanIf`.
 - A modem interface that already has a root queue is rejected unless `PULLPIRI_QOS_REPLACE_ROOT_QDISC=true` is set for the QoS Manager.
-- Host `iptables` must use the same backend (nft/legacy) as the QoS Manager image (iptables 1.8.x nft).
+- Only in the fallback (no eBPF classifier): host `iptables` must use the same backend (nft/legacy) as the QoS Manager image (iptables 1.8.x nft).
+- The eBPF classifier handles Ethernet + IPv4 only; other packets fall to the default band.
 - Podman API v4 libpod is assumed (CNI). Netavark-based hosts are not verified.

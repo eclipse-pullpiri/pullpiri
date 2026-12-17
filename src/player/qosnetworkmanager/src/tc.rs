@@ -14,12 +14,17 @@ use std::process::Command;
 use std::time::Instant;
 
 // Run tc on the host WAN bridge only for registrations targeting this node.
-pub(crate) fn tc(r: &ModelRegistration, args: &[String]) -> Result<String, String> {
+pub(crate) fn authorize(r: &ModelRegistration) -> Result<(), String> {
     r.validate()?;
     let node = std::env::var("PULLPIRI_QOS_NODE").map_err(|_| "Missing QoS node identity")?;
     if r.node != node {
         return Err("Registration targets a different HPC".into());
     }
+    Ok(())
+}
+// Filters still use the tc CLI until the eBPF classifier replaces them.
+pub(crate) fn tc(r: &ModelRegistration, args: &[String]) -> Result<String, String> {
+    authorize(r)?;
     let output = Command::new("tc")
         .args(args)
         .output()
@@ -38,6 +43,12 @@ pub(crate) fn command(r: &ModelRegistration, text: &str) -> Result<String, Strin
             .map(String::from)
             .collect::<Vec<_>>(),
     )
+}
+/// Deadline Models are the only ones that depend on application observations.
+pub(crate) fn has_deadline(registrations: &BTreeMap<String, ModelRegistration>) -> bool {
+    registrations
+        .values()
+        .any(|r| r.qos.level == QosLevel::Deadline)
 }
 pub(crate) fn level_rank(level: QosLevel) -> usize {
     match level {
@@ -180,9 +191,8 @@ pub(crate) fn apply_tbf(
     if found.is_some_and(|q| q["kind"] != "tbf") {
         return Err("Non-owned leaf queue".into());
     }
-    let operation = if found.is_some() { "change" } else { "add" };
-    command(r,&format!("qdisc {operation} dev {} parent {class} handle {handle} tbf rate {rate}kbit burst 1600 limit 262144",r.device()))?;
-    Ok(())
+    authorize(r)?;
+    crate::netlink::tbf_leaf(r.device(), class, handle, rate, found.is_some())
 }
 // Preserve valid classifiers across capacity-only updates. `ips[slot]` is the Model WAN IP (0 = free slot).
 pub(crate) fn classifier_commands(device: &str, existing: &str, ips: &[u32]) -> Vec<String> {
@@ -335,7 +345,7 @@ fn apply_inner(
     let mut input = requests(registrations);
     let mut details = BTreeMap::new();
     if let Some((batch, at)) = observation {
-        if !batch.paused && at.elapsed().as_secs_f64() > 5.0 {
+        if has_deadline(registrations) && !batch.paused && at.elapsed().as_secs_f64() > 5.0 {
             return Err("Application observation expired; last verified settings retained".into());
         }
         details = reconcile_with_feedback(
@@ -347,21 +357,17 @@ fn apply_inner(
         )?;
     }
     let plan = allocate(alloc, &input)?;
-    let existing = command(first, &format!("qdisc show dev {d}"))?;
-    if !existing.contains(&format!("qdisc prio {h}:")) {
-        let foreign = !existing
-            .lines()
-            .all(|l| l.contains("noqueue") || l.contains("clsact") || l.is_empty());
+    authorize(first)?;
+    let major = u16::from_str_radix(h, 16).map_err(|e| e.to_string())?;
+    if !crate::netlink::has_prio_root(d, major)? {
+        let foreign = crate::netlink::has_foreign_root(d)?;
         // A real modem interface usually has a default root queue; replacing it is an explicit operator opt-in.
         if foreign && std::env::var("PULLPIRI_QOS_REPLACE_ROOT_QDISC").as_deref() != Ok("true") {
             return Err("Non-owned egress queue exists; set PULLPIRI_QOS_REPLACE_ROOT_QDISC=true to replace it".into());
         }
-        let op = if foreign { "replace" } else { "add" };
-        command(first, &format!("qdisc {op} dev {d} root handle {h}: prio bands 16 priomap 15 15 15 15 15 15 15 15 15 15 15 15 15 15 15 15"))?;
+        crate::netlink::prio_root(d, major, foreign)?;
     }
-    let before: Vec<Value> =
-        serde_json::from_str(&command(first, &format!("-j qdisc show dev {d}"))?)
-            .map_err(|e| e.to_string())?;
+    let before: Vec<Value> = crate::netlink::qdisc_json(d)?;
     let rates = tbf_rates(
         &plan
             .allocations
@@ -398,14 +404,18 @@ fn apply_inner(
                         < detail.required_mbps);
         }
     }
-    if first.direction == Direction::Uplink {
+    // Model WAN IP -> slot, shared by the eBPF maps and the CLI fallback.
+    let entries: Vec<(Ipv4Addr, usize)> = registrations
+        .values()
+        .map(|r| (r.ip, slots[&r.model_id]))
+        .collect();
+    // Prefer the eBPF classifier; without it (not built, no BPF permission, PULLPIRI_QOS_CLASSIFIER=cli)
+    // keep the tc filter / iptables classifiers.
+    let ebpf = crate::bpf::sync(first, &entries)?;
+    if !ebpf && first.direction == Direction::Uplink {
         // Unregistered uplink traffic falls to the default band through the priomap.
-        let entries: Vec<(Ipv4Addr, usize)> = registrations
-            .values()
-            .map(|r| (r.ip, slots[&r.model_id]))
-            .collect();
         uplink_classifiers(first, &entries)?;
-    } else {
+    } else if !ebpf {
         let mut ips = vec![0u32; 15];
         for r in registrations.values() {
             ips[slots[&r.model_id]] = u32::from(r.ip);
@@ -427,9 +437,7 @@ fn apply_inner(
             &ips,
         )?;
     }
-    let queues: Vec<Value> =
-        serde_json::from_str(&command(first, &format!("-j qdisc show dev {d}"))?)
-            .map_err(|e| e.to_string())?;
+    let queues: Vec<Value> = crate::netlink::qdisc_json(d)?;
     for (a, rate) in allocations.iter().zip(&rates) {
         let leaf = queues
             .iter()
@@ -446,7 +454,7 @@ fn apply_inner(
     Ok(
         json!({"budgetMbps":budget,"degraded":plan.degraded,"allocations":allocations,"verified":true,"unclassifiedMbps":unclassified as f64/1000.0,"reservedUnclassifiedMbps":reserve,
         "deadlineDetails":details,"settingsVerified":true,
-        "scheduler":"prio-tbf","classifiersVerified":true,"capacitySource":"wan-network-budget-capped-by-observed-capacity","classifier":if first.direction==Direction::Uplink {"model-wan-ip-source-classify"} else {"model-wan-ip"},"direction":first.direction}),
+        "scheduler":"prio-tbf","classifiersVerified":true,"capacitySource":"wan-network-budget-capped-by-observed-capacity","classifier":if ebpf {"ebpf-model-wan-ip"} else if first.direction==Direction::Uplink {"model-wan-ip-source-classify"} else {"model-wan-ip"},"classifierAttach":if ebpf {crate::bpf::mode()} else {"cli"},"direction":first.direction}),
     )
 }
 

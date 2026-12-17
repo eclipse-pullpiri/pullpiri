@@ -136,12 +136,14 @@ pub fn reconcile_with_feedback(
     let mut details = BTreeMap::new();
     let mut caps = BTreeMap::new();
     for r in requests.iter_mut() {
-        let a = batch
-            .applications
-            .iter()
-            .find(|a| a.model_id == r.model)
-            .ok_or("Observation batch must cover every registered Model")?;
         let qos = r.qos.as_ref().ok_or("Registered Model has no QoS")?;
+        // Only Deadline Models need application observations; others keep their declared target demand.
+        let Some(a) = batch.applications.iter().find(|a| a.model_id == r.model) else {
+            if qos.level == QosLevel::Deadline {
+                return Err("Observation batch must cover every Deadline Model".into());
+            }
+            continue;
+        };
         let cap = a
             .offered_mbps
             .min(qos.target_bandwidth_mbps.map_or(a.offered_mbps, f64::from));
@@ -260,6 +262,18 @@ mod tests {
         batch.applications[3].delivered_bytes = 250_000_000;
         reconcile_with_feedback(40, &mut requests, &batch, 0.0, &feedback).unwrap();
         assert_eq!(requests[3].demand_mbps, Some(0.0));
+    }
+
+    #[test]
+    fn only_deadline_models_must_be_observed() {
+        let (mut requests, mut batch) = input();
+        batch.applications.retain(|a| a.model_id == "map");
+        let details = reconcile(40, &mut requests, &batch, 0.0).unwrap();
+        assert!(details.contains_key("map"));
+        // Omitted Models keep their declared target as demand.
+        assert_eq!(requests[0].demand_mbps, None);
+        batch.applications.clear();
+        assert!(reconcile(40, &mut requests, &batch, 0.0).is_err());
     }
 
     #[test]

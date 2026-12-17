@@ -5,6 +5,8 @@
 //! QoS Manager: attaches Models to their `networkType: wan` Network and shapes traffic per Model WAN IP,
 //! with independent Downlink (WAN bridge) and Uplink (modem interface) lanes.
 mod allocation;
+mod bpf;
+mod netlink;
 mod observation;
 mod podman_guard;
 mod rpc;
@@ -22,7 +24,7 @@ use std::collections::BTreeMap;
 use std::net::Ipv4Addr;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
-use tc::{apply, capacity_budget, command, level_slots};
+use tc::{apply, capacity_budget, level_slots};
 
 // Registration plus the WAN attachment resolved on this node (Model WAN IP and host bridge).
 #[derive(Clone, Debug, PartialEq)]
@@ -123,8 +125,9 @@ impl Lane {
         let mut next = self.registrations.clone();
         next.remove(id);
         let (d, h) = (old.device().to_string(), old.handle());
-        let existing = command(&old, &format!("qdisc show dev {d}"))?;
-        if !existing.contains(&format!("qdisc prio {h}:")) {
+        tc::authorize(&old)?;
+        let major = u16::from_str_radix(h, 16).map_err(|e| e.to_string())?;
+        if !netlink::has_prio_root(&d, major)? {
             return Err("Owned queue disappeared; refusing destructive cleanup".into());
         }
         let slots = level_slots(&next, &self.slots)?;
@@ -140,8 +143,8 @@ impl Lane {
             observation = None;
         }
         let plan = if next.is_empty() {
-            command(&old, &format!("qdisc del dev {d} root handle {h}:"))?;
-            if old.direction == Direction::Uplink {
+            netlink::del_qdisc(&d, "root", &format!("{h}:"))?;
+            if !bpf::release(&old)? && old.direction == Direction::Uplink {
                 tc::uplink_classifiers(&old, &[])?;
             }
             observation = None;
@@ -160,20 +163,12 @@ impl Lane {
                 &self.feedback,
                 Some(budget),
             )?;
-            let queues: Vec<Value> =
-                serde_json::from_str(&command(&old, &format!("-j qdisc show dev {d}"))?)
-                    .map_err(|e| e.to_string())?;
+            let queues: Vec<Value> = netlink::qdisc_json(&d)?;
             // Bands are compacted by level; the last previously used band becomes free.
             let freed = next.len();
             let class = format!("{h}:{:x}", freed + 1);
             if queues.iter().any(|q| q["parent"] == class) {
-                command(
-                    &old,
-                    &format!(
-                        "qdisc del dev {d} parent {class} handle {:x}:",
-                        0x100 + freed
-                    ),
-                )?;
+                netlink::del_qdisc(&d, &class, &format!("{:x}:", 0x100 + freed))?;
             }
             plan
         };
@@ -245,11 +240,9 @@ impl Lane {
             return Ok(());
         };
         let budget = capacity_budget(&r)?;
-        if self
-            .observation
-            .as_ref()
-            .is_some_and(|(b, at)| !b.paused && at.elapsed().as_secs_f64() > 5.0)
-        {
+        if self.observation.as_ref().is_some_and(|(b, at)| {
+            tc::has_deadline(&self.registrations) && !b.paused && at.elapsed().as_secs_f64() > 5.0
+        }) {
             return Err("Application observation expired; last verified settings retained".into());
         }
         if self.snapshot["policy"]["budgetMbps"].as_u64() != Some(u64::from(budget)) {
@@ -263,25 +256,9 @@ impl Lane {
             self.version += 1;
             self.snapshot["policy"]["planVersion"] = json!(self.version);
         }
-        let raw = command(&r, &format!("-s class show dev {}", r.device()))?;
+        tc::authorize(&r)?;
         let h = r.handle();
-        let mut counters = BTreeMap::new();
-        let mut class = String::new();
-        for line in raw.lines() {
-            let f: Vec<_> = line.split_whitespace().collect();
-            if f.first() == Some(&"class") {
-                class = f.get(2).unwrap_or(&"").to_string();
-            }
-            if f.first() == Some(&"Sent") {
-                counters.insert(
-                    class.clone(),
-                    f.get(1)
-                        .ok_or("Missing bytes")?
-                        .parse::<u64>()
-                        .map_err(|_| "Invalid class bytes")?,
-                );
-            }
-        }
+        let counters = netlink::class_bytes(r.device())?;
         let now = Instant::now();
         let mut flows = Vec::new();
         for r in self.registrations.values() {

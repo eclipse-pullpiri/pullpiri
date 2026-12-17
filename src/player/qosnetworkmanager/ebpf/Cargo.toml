@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# eBPF side of the QoS Manager. Built for `bpfel-unknown-none` (nightly + bpf-linker) by ../build.rs,
+# so it is deliberately NOT a member of the host workspace.
+[package]
+name = "qos-classifier-ebpf"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "tc eBPF classifiers: Model WAN IP to PRIO band"
+
+[dependencies]
+aya-ebpf = "0.2"
+
+[[bin]]
+name = "qos_classifier"
+path = "src/main.rs"
+
+[profile.dev]
+opt-level = 3
+debug = 2
+lto = true
+panic = "abort"
+codegen-units = 1
+
+[profile.release]
+opt-level = 3
+debug = 2
+lto = true
+panic = "abort"
+codegen-units = 1
+
+[workspace]

@@ -64,11 +64,20 @@ if [[ "${PULLPIRI_QOS:-off}" == "on" ]]; then
   # Must equal host.name in settings.yaml: ActionController registers Models with that node name.
   QOS_NODE="${PULLPIRI_QOS_NODE:-$(awk '/^[[:space:]]*name:/ {print $2; exit}' /etc/pullpiri/settings.yaml)}"
   mkdir -p /run/pullpiri-qos/network
+  # CAP_BPF only if the image's qos-network-manager was built with the eBPF classifiers
+  # (nightly + bpf-linker at build time). Otherwise it uses tc/iptables and needs no BPF capability.
+  QOS_EXTRA_CAPS=()
+  if podman run --rm --entrypoint grep "${CONTAINER_IMAGE}" -q -a downlink_egress /pullpiri/qos-network-manager >/dev/null 2>&1; then
+    QOS_EXTRA_CAPS=(--cap-add BPF)
+    echo "QoS Manager image contains the eBPF classifiers: adding CAP_BPF"
+  else
+    echo "QoS Manager image has no eBPF classifiers: using tc/iptables without CAP_BPF"
+  fi
   podman run -d \
     --pod pullpiri-player \
     --name pullpiri-qosnetworkmanager \
     --pid host \
-    --cap-add NET_ADMIN --cap-add SYS_ADMIN --cap-add SYS_PTRACE \
+    --cap-add NET_ADMIN --cap-add SYS_ADMIN --cap-add SYS_PTRACE "${QOS_EXTRA_CAPS[@]}" \
     --security-opt label=disable --security-opt apparmor=unconfined \
     -e PULLPIRI_QOS_NODE="${QOS_NODE}" \
     -e PULLPIRI_QOS_CAPACITY_FILE=/observations/capacity.json \

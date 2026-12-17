@@ -47,10 +47,10 @@ def settings():
 
 
 def documents(name, level, node, action):
+    flow = {'targetBandwidthMbps': 10}
     network = {'apiVersion': 'v1', 'kind': 'Network', 'metadata': {'name': name},
                'spec': {'networkType': 'wan', 'wanIf': WAN['wanIf'],
                         'wanQoS': {'level': level, 'downlink': flow, 'uplink': flow}}}
-    flow = {'targetBandwidthMbps': 10}
     return [
         {'apiVersion': 'v1', 'kind': 'Scenario', 'metadata': {'name': name},
          'spec': {'condition': None, 'action': action, 'target': name}},
@@ -133,14 +133,25 @@ def verify(args, node, endpoint):
     bridge = json.loads(run('podman', 'network', 'inspect', WAN['name']))[0].get('network_interface', '')
     tc_down = run('tc', 'qdisc', 'show', 'dev', bridge, check_rc=False)
     check('Downlink prio/TBF queue on the WAN bridge', 'prio 7a:' in tc_down and 'tbf' in tc_down, bridge)
-    filters = run('tc', 'filter', 'show', 'dev', bridge, 'parent', '7a:', check_rc=False)
-    hexes = [''.join(f'{int(p):02x}' for p in ip.split('.')) for ip in ips.values() if ip]
-    check('Downlink classifiers match each Model WAN IP', hexes and all(h in filters for h in hexes))
+    # The eBPF classifier reports itself in the policy; the CLI fallback is checked through tc filters.
+    down_policy = down.get('policy') or {}
+    up_policy = (down.get('uplink') or {}).get('policy') or {}
+    if down_policy.get('classifier') == 'ebpf-model-wan-ip':
+        attach = down_policy.get('classifierAttach')
+        check('Downlink eBPF classifier attached (tcx or cls_bpf)', attach in ('tcx', 'cls_bpf'), str(attach))
+    else:
+        filters = run('tc', 'filter', 'show', 'dev', bridge, 'parent', '7a:', check_rc=False)
+        hexes = [''.join(f'{int(p):02x}' for p in ip.split('.')) for ip in ips.values() if ip]
+        check('Downlink classifiers match each Model WAN IP', hexes and all(h in filters for h in hexes))
     tc_up = run('tc', 'qdisc', 'show', 'dev', WAN['wanIf'], check_rc=False)
     check('Uplink prio/TBF queue on the modem interface', 'prio 7b:' in tc_up and 'tbf' in tc_up)
-    rules = run('iptables', '-t', 'mangle', '-S', 'POSTROUTING', check_rc=False)
-    check('Uplink CLASSIFY rules for both Models', rules.count('pullpiri-qos-uplink') == 2
-          and all(ip in rules for ip in ips.values() if ip), f"{rules.count('pullpiri-qos-uplink')} rules")
+    if up_policy.get('classifier') == 'ebpf-model-wan-ip':
+        attach = up_policy.get('classifierAttach')
+        check('Uplink eBPF classifier attached (tcx or cls_bpf)', attach in ('tcx', 'cls_bpf'), str(attach))
+    else:
+        rules = run('iptables', '-t', 'mangle', '-S', 'POSTROUTING', check_rc=False)
+        check('Uplink CLASSIFY rules for both Models', rules.count('pullpiri-qos-uplink') == 2
+              and all(ip in rules for ip in ips.values() if ip), f"{rules.count('pullpiri-qos-uplink')} rules")
     levels = dict(MODELS)
     for name, _ in MODELS:
         post(endpoint, documents(name, levels[name], node, 'terminate'))

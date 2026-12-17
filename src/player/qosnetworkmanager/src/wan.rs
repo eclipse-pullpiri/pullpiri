@@ -13,7 +13,6 @@ use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::net::Ipv4Addr;
 use std::os::unix::net::UnixStream;
-use std::process::Command;
 use std::time::Duration;
 
 const API: &str = "/v4.0.0/libpod";
@@ -176,34 +175,9 @@ fn find_container(model_id: &str, wan: &WanNetwork) -> Result<Option<Container>,
     Ok(Some(Container { id, pid, wan_ip }))
 }
 
-fn netns(pid: i64, args: &[&str]) -> Result<String, String> {
-    let output = Command::new("nsenter")
-        .args(["-t", &pid.to_string(), "-n", "ip"])
-        .args(args)
-        .output()
-        .map_err(|e| format!("nsenter failed: {e}"))?;
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).trim().into());
-    }
-    Ok(String::from_utf8_lossy(&output.stdout).into())
-}
-
 /// Internet traffic leaves through the WAN gateway; vehicle-network subnets keep their link routes on eth0.
 fn route_default_via_wan(pid: i64, gateway: &str) -> Result<(), String> {
-    let wanted = format!("default via {gateway} ");
-    for _ in 0..4 {
-        let routes = netns(pid, &["-4", "route", "show", "default"])?;
-        let lines: Vec<&str> = routes.lines().filter(|l| !l.trim().is_empty()).collect();
-        if lines.len() == 1 && lines[0].starts_with(&wanted) {
-            return Ok(());
-        }
-        if lines.is_empty() {
-            break;
-        }
-        netns(pid, &["-4", "route", "del", "default"])?;
-    }
-    netns(pid, &["-4", "route", "replace", "default", "via", gateway])?;
-    Ok(())
+    crate::netlink::route_default_via(pid, gateway)
 }
 
 pub struct Attachment {

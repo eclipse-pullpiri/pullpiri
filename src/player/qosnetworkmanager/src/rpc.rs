@@ -51,14 +51,19 @@ impl QosNetworkConnection for Service {
             .map_err(|_| Status::internal("QoS lock poisoned"))?;
         {
             let lane = s.lane(batch.direction);
-            if batch.applications.len() != lane.registrations.len()
-                || batch
-                    .applications
-                    .iter()
-                    .any(|a| !lane.registrations.contains_key(&a.model_id))
-            {
+            // Every reported Model must be registered and every Deadline Model must be reported;
+            // other Models may be omitted (their demand stays at the declared target).
+            let unknown = batch
+                .applications
+                .iter()
+                .any(|a| !lane.registrations.contains_key(&a.model_id));
+            let missing_deadline = lane.registrations.values().any(|r| {
+                r.qos.level == common::spec::artifact::network::qos::types::QosLevel::Deadline
+                    && !batch.applications.iter().any(|a| a.model_id == r.model_id)
+            });
+            if unknown || missing_deadline {
                 return Err(Status::failed_precondition(
-                    "Observation must cover the current registration set",
+                    "Observation must cover every Deadline Model and only registered Models",
                 ));
             }
             if let Some((old, _)) = &lane.observation {

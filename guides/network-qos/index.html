@@ -713,6 +713,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#kernel-control-cost" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Kernel Control Cost
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#separate-the-simulator-from-the-service" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -999,6 +1010,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#kernel-control-cost" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Kernel Control Cost
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#separate-the-simulator-from-the-service" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1124,7 +1146,7 @@ targets, not guarantees of actual throughput or packet latency.</p>
 <h2 id="how-it-works">How It Works<a class="headerlink" href="#how-it-works" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Model / Package → ActionController QoS validation → workload launch → <code>RegisterModel</code> → node-local QoS Manager</li>
-<li>Model observations → <code>ReportObservations</code> → required-rate calculation → allocation → Linux PRIO / per-flow TBF / Model WAN IP filters on the WAN bridge</li>
+<li>Model observations → <code>ReportObservations</code> → required-rate calculation → allocation → Linux PRIO / per-flow TBF on the WAN bridge, Model WAN IP eBPF classifier</li>
 <li>Termination → <code>RemoveModel</code> → flow removal; final registration removal → root cleanup</li>
 <li>External responsibilities: existing network topology, offered-load/progress reporting, optional capacity provider</li>
 </ul>
@@ -1170,7 +1192,7 @@ the link capacity observed over the last second and applies kernel settings.</p>
 <a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="nt">downlink</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">targetBandwidthMbps</span><span class="p">:</span><span class="w"> </span><span class="nv">80</span><span class="p p-Indicator">,</span><span class="nt"> downloadTargetBytes</span><span class="p">:</span><span class="w"> </span><span class="nv">500000000</span><span class="p p-Indicator">}</span>
 <a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="nt">uplink</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">targetBandwidthMbps</span><span class="p">:</span><span class="w"> </span><span class="nv">20</span><span class="p p-Indicator">,</span><span class="nt"> uploadTargetBytes</span><span class="p">:</span><span class="w"> </span><span class="nv">500000000</span><span class="p p-Indicator">}</span>
 </code></pre></div>
-  Downlink is shaped on the WAN bridge (destination = Model WAN IP). Uplink is shaped on the <code>wanIf</code> interface; because the modem path applies source NAT, packets are classified before NAT with iptables <code>CLASSIFY</code> (source = Model WAN IP).</li>
+  Downlink is shaped on the WAN bridge (destination = Model WAN IP). Uplink is shaped on the <code>wanIf</code> interface; because the modem path applies source NAT, packets are classified before NAT by eBPF programs (source = Model WAN IP; an ingress program marks the packet and the modem egress program selects the band).</li>
 <li><code>wanQoS</code> is declared on the <code>kind: Network</code> that the Model references through <code>resources.network</code>, so the workload (Model) and the resource it uses stay separate and <code>resources.network</code> remains the plain name string it always was. <code>wanQoS</code> sets the level and bandwidth inside the WAN; when omitted the Model is registered as BestEffort. <code>networkType: wan</code> marks a WAN Network; <code>wanQoS</code> on a Network without it is rejected. Non-WAN Networks (e.g. <code>dummy</code>) keep the existing path without QoS.</li>
 <li>The WAN link is identified by <code>wanIf</code> (the modem-side interface), not by the Network name. Because the level differs per Model, each Model references its own Network; Networks with the same <code>wanIf</code> share one Podman network (<code>pullpiri-wan-&lt;wanIf&gt;</code>). Podman picks a free subnet for that network and the QoS Manager reads the gateway back. A node accepts one <code>wanIf</code>, so Networks with a different <code>wanIf</code> are rejected. When the vehicle has several links (for example Wi-Fi and 5G), the deployment bundles them behind one interface, such as a bridge, and names that interface as <code>wanIf</code>; the QoS Manager only sees that one interface.</li>
 <li>QoS is a deployment property, so Model YAML is unchanged.</li>
@@ -1328,12 +1350,16 @@ for the next version.</p>
 </thead>
 <tbody>
 <tr>
-<td>iproute2</td>
-<td>5.5 or later; <code>tc -j qdisc show</code> must report numeric TBF <code>rate</code> values (verify with <code>tc -V</code>)</td>
+<td>Kernel (QoS Manager)</td>
+<td><code>CONFIG_NET_SCH_PRIO</code>, <code>CONFIG_NET_SCH_TBF</code></td>
 </tr>
 <tr>
-<td>Kernel (QoS Manager)</td>
-<td><code>CONFIG_NET_SCH_PRIO</code>, <code>CONFIG_NET_SCH_TBF</code>, <code>CONFIG_NET_CLS_U32</code>, <code>CONFIG_NET_CLS_MATCHALL</code>; Uplink also needs <code>CONFIG_NETFILTER_XT_TARGET_CLASSIFY</code> and <code>iptables</code></td>
+<td>eBPF classifier (default)</td>
+<td><code>CONFIG_BPF_SYSCALL</code>, <code>CAP_BPF</code> and <code>CAP_NET_ADMIN</code>; kernel 6.6 or later attaches through TCX, and the <code>cls_bpf</code> fallback for older kernels also needs <code>CONFIG_NET_SCH_INGRESS</code> (clsact) and <code>CONFIG_NET_CLS_BPF</code>; the image must be built with nightly and <code>bpf-linker</code> (<code>containers/Dockerfile</code> does)</td>
+</tr>
+<tr>
+<td>Fallback (no eBPF)</td>
+<td>iproute2 5.5 or later, <code>CONFIG_NET_CLS_U32</code>, <code>CONFIG_NET_CLS_MATCHALL</code>; Uplink also needs <code>CONFIG_NETFILTER_XT_TARGET_CLASSIFY</code> and <code>iptables</code></td>
 </tr>
 <tr>
 <td>Kernel (QoSNetworkSimulator only)</td>
@@ -1345,7 +1371,67 @@ for the next version.</p>
 </tr>
 </tbody>
 </table>
-<p>With older iproute2, the TBF rate readback fails and every QoS registration is rejected.</p>
+<p>The eBPF classifier is used automatically when it is built into the image and BPF is permitted; otherwise, or with <code>PULLPIRI_QOS_CLASSIFIER=cli</code>, the manager falls back to <code>tc filter</code> and iptables. The mode in use is reported as <code>classifier</code> / <code>classifierAttach</code> (<code>tcx</code>, <code>cls_bpf</code> or <code>cli</code>) in the QoS state. With the fallback and an older iproute2, classifier setup fails and every QoS registration is rejected.</p>
+<h3 id="kernel-control-cost">Kernel Control Cost<a class="headerlink" href="#kernel-control-cost" title="Permanent link">&para;</a></h3>
+<p>The QoS Manager no longer starts <code>tc</code>, <code>iptables</code> or <code>nsenter</code> processes while it runs. Measured on one machine (Xeon w7-3445, kernel 6.8.2-rt11, one run per item, 4 Models, mean of 100 runs for the control path; packet path on a dummy device, median of 7 runs of 300k packets):</p>
+<table>
+<thead>
+<tr>
+<th>Control path (one observation cycle)</th>
+<th>CLI</th>
+<th>rtnetlink / eBPF</th>
+<th>Ratio</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Read qdiscs</td>
+<td>1327.7 us</td>
+<td>30.8 us</td>
+<td>1/43</td>
+</tr>
+<tr>
+<td>Read Uplink rules (<code>iptables -S</code> vs. map read-back)</td>
+<td>952.9 us</td>
+<td>20.6 us</td>
+<td>1/46</td>
+</tr>
+<tr>
+<td>Apply and verify Downlink classifiers (4 Models)</td>
+<td>7925.6 us</td>
+<td>26.7 us</td>
+<td>1/297</td>
+</tr>
+<tr>
+<td>Apply and verify Uplink classifiers (4 Models)</td>
+<td>8389.7 us</td>
+<td>32.0 us</td>
+<td>1/262</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Packet path (added cost per packet, 15 Models)</th>
+<th>u32 filters</th>
+<th>eBPF</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Destination of the last Model</td>
+<td>+164.7 ns</td>
+<td>+29.7 ns</td>
+</tr>
+<tr>
+<td>Destination without a Model</td>
+<td>+186.1 ns</td>
+<td>+63.8 ns</td>
+</tr>
+</tbody>
+</table>
+<p>u32 filters are walked in order, so their cost grows with the number of Models; the eBPF program does one map lookup (about 51 ns per run in the kernel, independent of the number of Models). With 4 Models the difference is inside the measurement noise. Results depend on hardware and kernel; measure on the target device.</p>
 <h3 id="separate-the-simulator-from-the-service">Separate the Simulator from the Service<a class="headerlink" href="#separate-the-simulator-from-the-service" title="Permanent link">&para;</a></h3>
 <p>The Web, SimulatorControl, wireless Simulator and comparison workers demonstrate QoS;
 they are <strong>not required production components</strong>. Deploy the QoS-enabled Pullpiri
@@ -1363,12 +1449,13 @@ multi-node QoS routing is implemented.</p>
 <li>Shaping applies to traffic the host <strong>routes into the WAN bridge</strong>. Prepare the path and firewall (FORWARD accept) so packets from the modem (uplink) are routed by the host into the WAN bridge.</li>
 <li>The QoS Manager talks to Podman only through an allow list (<code>podman_guard.rs</code>) that every request must pass: container/network inspection and network create/connect/disconnect. Container create/start/delete are refused, so only NodeAgent creates workloads. The allow list is enforced in code inside the Manager process, which therefore needs the Podman socket.</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># qos-network-manager (--pid=host to enter Model network namespaces, Podman socket mounted)</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="na">PULLPIRI_QOS_NODE</span><span class="o">=</span><span class="s">vehicle-node-01</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="na">PULLPIRI_QOS_LISTEN</span><span class="o">=</span><span class="s">127.0.0.1:50093</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="na">PULLPIRI_QOS_PODMAN_SOCKET</span><span class="o">=</span><span class="s">/run/podman/podman.sock</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="c1"># ActionController / observation reporter</span>
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="na">PULLPIRI_QOS_ENDPOINT</span><span class="o">=</span><span class="s">http://127.0.0.1:50093</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># qos-network-manager (--pid=host to enter Model network namespaces, Podman socket mounted;</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="c1"># CAP_BPF is added by the install script only if the image contains the eBPF classifiers)</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="na">PULLPIRI_QOS_NODE</span><span class="o">=</span><span class="s">vehicle-node-01</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="na">PULLPIRI_QOS_LISTEN</span><span class="o">=</span><span class="s">127.0.0.1:50093</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="na">PULLPIRI_QOS_PODMAN_SOCKET</span><span class="o">=</span><span class="s">/run/podman/podman.sock</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="c1"># ActionController / observation reporter</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="na">PULLPIRI_QOS_ENDPOINT</span><span class="o">=</span><span class="s">http://127.0.0.1:50093</span>
 </code></pre></div>
 <p><strong>Internet exit of the vehicle network (recommendation)</strong></p>
 <p>The vehicle network (Podman default network) keeps a NAT path to the Internet, so Models without a WAN declaration can reach the Internet without QoS. In production, blocking traffic from the default network toward the modem with the node firewall is recommended.</p>
@@ -1376,8 +1463,8 @@ multi-node QoS routing is implemented.</p>
 <p>Replace simulator CONFIG and the simulated clock with actual offered demand, cumulative
 received bytes and remaining business time. Deadline needs an approved download
 target and a valid <code>secondsLeft</code> for the real completion requirement. Provide a
-node-local reporter independent of the Web and refresh complete
-<code>ReportObservations</code> batches covering registered Models.</p>
+node-local reporter independent of the Web and refresh
+<code>ReportObservations</code> batches covering every Deadline Model. Other Models may be omitted: an omitted Model gets no offered-demand adjustment, and its demand is the <code>targetBandwidthMbps</code> declared in <code>wanQoS</code> on the <code>kind: Network</code> (unknown, treated as saturated, if none was declared); the 5 s observation expiry applies only while a Deadline Model is registered.</p>
 <p>The wireless link capacity is expected to be estimated and reported by the 4G/5G modem: from the RI, DL/UL MCS, the allocated PRBs
 and the BLER it derives the maximum link capacity per direction (Downlink/Uplink) and reports it every second.
 When several links are bundled behind the <code>wanIf</code> interface, the report is the total capacity of all bundled links per direction.
@@ -1454,8 +1541,8 @@ Link-disconnection handling and vehicle-signal validation belong to the deployme
 </tr>
 <tr>
 <td>Classified by</td>
-<td>destination IP = Model WAN IP</td>
-<td>source IP = Model WAN IP (iptables <code>CLASSIFY</code>, before NAT)</td>
+<td>destination IP = Model WAN IP (eBPF)</td>
+<td>source IP = Model WAN IP (eBPF, before NAT)</td>
 </tr>
 <tr>
 <td>Budget</td>
@@ -1518,7 +1605,8 @@ Link-disconnection handling and vehicle-signal validation belong to the deployme
 <li><strong>Uplink</strong> uses <code>uplinkCapacityMbps</code> only (no Downlink fallback). 5% of the Uplink budget (min 1 Mbps) is kept for unclassified traffic such as host DNS/NTP and TCP ACKs of Downlink flows.</li>
 <li><strong>One <code>wanIf</code> per node.</strong> Several links must be bundled by the deployment (for example a bridge). How a flow is spread over the bundled links is outside the QoS Manager, and if the links differ a lot in speed the level order can be disturbed inside the bundle. Queues on a bridge or bonded device have not been verified on real hardware: the demo uses a single veth as <code>wanIf</code>.</li>
 <li>A modem interface that already has a root queue is rejected unless <code>PULLPIRI_QOS_REPLACE_ROOT_QDISC=true</code> is set for the QoS Manager.</li>
-<li>Host <code>iptables</code> must use the same backend (nft/legacy) as the QoS Manager image (iptables 1.8.x nft).</li>
+<li>Only in the fallback (no eBPF classifier): host <code>iptables</code> must use the same backend (nft/legacy) as the QoS Manager image (iptables 1.8.x nft).</li>
+<li>The eBPF classifier handles Ethernet + IPv4 only; other packets fall to the default band.</li>
 <li>Podman API v4 libpod is assumed (CNI). Netavark-based hosts are not verified.</li>
 </ul>
 

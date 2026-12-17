@@ -739,6 +739,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        커널 제어 비용
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#simulator" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -761,7 +772,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#_4" class="md-nav__link">
+  <a href="#_5" class="md-nav__link">
     <span class="md-ellipsis">
       
         실제 수요·진행량과 가용 용량 연결
@@ -772,7 +783,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#_5" class="md-nav__link">
+  <a href="#_6" class="md-nav__link">
     <span class="md-ellipsis">
       
         링크 용량 보고 형식
@@ -783,7 +794,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#_6" class="md-nav__link">
+  <a href="#_7" class="md-nav__link">
     <span class="md-ellipsis">
       
         배포 전 검증
@@ -805,7 +816,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#_7" class="md-nav__link">
+  <a href="#_8" class="md-nav__link">
     <span class="md-ellipsis">
       
         한계
@@ -997,6 +1008,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        커널 제어 비용
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#simulator" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1019,7 +1041,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#_4" class="md-nav__link">
+  <a href="#_5" class="md-nav__link">
     <span class="md-ellipsis">
       
         실제 수요·진행량과 가용 용량 연결
@@ -1030,7 +1052,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#_5" class="md-nav__link">
+  <a href="#_6" class="md-nav__link">
     <span class="md-ellipsis">
       
         링크 용량 보고 형식
@@ -1041,7 +1063,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#_6" class="md-nav__link">
+  <a href="#_7" class="md-nav__link">
     <span class="md-ellipsis">
       
         배포 전 검증
@@ -1063,7 +1085,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#_7" class="md-nav__link">
+  <a href="#_8" class="md-nav__link">
     <span class="md-ellipsis">
       
         한계
@@ -1123,7 +1145,7 @@ SPDX-License-Identifier: Apache-2.0
 <h2 id="how-it-works">How It Works<a class="headerlink" href="#how-it-works" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Model / Package → ActionController QoS 검증 → 워크로드 시작 → <code>RegisterModel</code> → 노드 로컬 QoS Manager</li>
-<li>Model 관측값 → <code>ReportObservations</code> → 필요 속도 계산 → 대역폭 배분 → WAN bridge의 Linux PRIO / 흐름별 TBF / Model WAN IP 필터</li>
+<li>Model 관측값 → <code>ReportObservations</code> → 필요 속도 계산 → 대역폭 배분 → WAN bridge의 Linux PRIO / 흐름별 TBF, Model WAN IP eBPF 분류기</li>
 <li>종료 → <code>RemoveModel</code> → 해당 흐름 제거; 마지막 등록 해제 → 루트 큐 정리</li>
 <li>외부 책임: 기존 네트워크 구성, 원본 수요·진행량 보고자, 링크 용량 보고자(모뎀)</li>
 </ul>
@@ -1169,7 +1191,7 @@ ActionController는 워크로드의 시작·종료에 맞춰 QoS 등록을 관�
 <a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="nt">downlink</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">targetBandwidthMbps</span><span class="p">:</span><span class="w"> </span><span class="nv">80</span><span class="p p-Indicator">,</span><span class="nt"> downloadTargetBytes</span><span class="p">:</span><span class="w"> </span><span class="nv">500000000</span><span class="p p-Indicator">}</span>
 <a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="nt">uplink</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">targetBandwidthMbps</span><span class="p">:</span><span class="w"> </span><span class="nv">20</span><span class="p p-Indicator">,</span><span class="nt"> uploadTargetBytes</span><span class="p">:</span><span class="w"> </span><span class="nv">500000000</span><span class="p p-Indicator">}</span>
 </code></pre></div>
-  Downlink는 WAN bridge에서 목적지 IP(Model WAN IP)로, Uplink는 <code>wanIf</code> 인터페이스에서 제어합니다. 모뎀 경로에서 출발지 NAT가 일어나므로 Uplink는 NAT 전에 iptables <code>CLASSIFY</code>로 출발지 IP(Model WAN IP)를 분류합니다.</li>
+  Downlink는 WAN bridge에서 목적지 IP(Model WAN IP)로, Uplink는 <code>wanIf</code> 인터페이스에서 제어합니다. 모뎀 경로에서 출발지 NAT가 일어나므로 Uplink는 NAT 전에 eBPF 프로그램으로 출발지 IP(Model WAN IP)를 분류합니다(ingress 프로그램이 패킷에 mark를 달고 모뎀 egress 프로그램이 band를 고릅니다).</li>
 <li><code>wanQoS</code>는 Model이 <code>resources.network</code>로 참조하는 <code>kind: Network</code>에 선언합니다. 워크로드(Model)와 그가 쓰는 리소스를 분리하기 위해서이며, <code>resources.network</code>는 기존과 같은 이름 문자열 그대로입니다. <code>wanQoS</code>는 WAN 안에서의 등급과 대역폭이고, 생략하면 BestEffort로 등록됩니다. <code>networkType: wan</code>이 WAN Network의 표시이며, 이것 없이 <code>wanQoS</code>를 적으면 거부합니다. <code>networkType: wan</code>이 아닌 Network(<code>dummy</code> 등)는 기존 경로 그대로이며 QoS를 거치지 않습니다.</li>
 <li>WAN 링크는 Network 이름이 아니라 <code>wanIf</code>(모뎀 쪽 인터페이스)로 구분합니다. 등급이 Model마다 다르므로 Model마다 자기 Network를 참조하고, <code>wanIf</code>가 같은 Network들은 Podman 네트워크(<code>pullpiri-wan-&lt;wanIf&gt;</code>) 하나를 함께 씁니다. Podman이 비어 있는 대역을 고르고 QoS Manager가 gateway를 읽습니다. 노드는 <code>wanIf</code> 하나만 받으므로 <code>wanIf</code>가 다른 Network는 거부합니다. 차량에 Wi-Fi와 5G처럼 링크가 여럿이면, 배포 환경이 bridge 등으로 하나의 인터페이스로 묶어 그 이름을 <code>wanIf</code>로 지정합니다. QoS Manager는 그 인터페이스 하나만 봅니다.</li>
 <li>QoS는 Model 자체가 아니라 배포 속성이므로 Model YAML은 변경하지 않습니다.</li>
@@ -1323,12 +1345,16 @@ Slave의 인터페이스·네트워크 설정을 자동 구성하는 기능은 �
 </thead>
 <tbody>
 <tr>
-<td>iproute2</td>
-<td>5.5 이상. <code>tc -j qdisc show</code>가 TBF <code>rate</code>를 숫자로 출력해야 함 (<code>tc -V</code>로 확인)</td>
+<td>커널 (QoS Manager)</td>
+<td><code>CONFIG_NET_SCH_PRIO</code>, <code>CONFIG_NET_SCH_TBF</code></td>
 </tr>
 <tr>
-<td>커널 (QoS Manager)</td>
-<td><code>CONFIG_NET_SCH_PRIO</code>, <code>CONFIG_NET_SCH_TBF</code>, <code>CONFIG_NET_CLS_U32</code>, <code>CONFIG_NET_CLS_MATCHALL</code>. Uplink는 <code>CONFIG_NETFILTER_XT_TARGET_CLASSIFY</code>와 <code>iptables</code>도 필요</td>
+<td>eBPF 분류기 (기본)</td>
+<td><code>CONFIG_BPF_SYSCALL</code>, <code>CAP_BPF</code>와 <code>CAP_NET_ADMIN</code>. 커널 6.6 이상은 TCX로 attach하고, 그보다 낮은 커널의 <code>cls_bpf</code> 대체 attach에는 <code>CONFIG_NET_SCH_INGRESS</code>(clsact)와 <code>CONFIG_NET_CLS_BPF</code>도 필요합니다. 이미지는 nightly와 <code>bpf-linker</code>로 빌드해야 함(<code>containers/Dockerfile</code>이 처리)</td>
+</tr>
+<tr>
+<td>대체 경로 (eBPF 없음)</td>
+<td>iproute2 5.5 이상, <code>CONFIG_NET_CLS_U32</code>, <code>CONFIG_NET_CLS_MATCHALL</code>. Uplink는 <code>CONFIG_NETFILTER_XT_TARGET_CLASSIFY</code>와 <code>iptables</code>도 필요</td>
 </tr>
 <tr>
 <td>커널 (QoSNetworkSimulator 전용)</td>
@@ -1341,6 +1367,66 @@ Slave의 인터페이스·네트워크 설정을 자동 구성하는 기능은 �
 </tbody>
 </table>
 <p>이전 버전 iproute2에서는 TBF rate 확인이 실패하여 모든 QoS 등록이 거부됩니다.</p>
+<h3 id="_4">커널 제어 비용<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h3>
+<p>QoS Manager는 실행 중에 <code>tc</code>, <code>iptables</code>, <code>nsenter</code> 프로세스를 띄우지 않습니다. 한 장비(Xeon w7-3445, 커널 6.8.2-rt11)에서 항목마다 한 번 측정한 값입니다. Model 4개, 제어 경로는 100회 평균이고 패킷 경로는 dummy 장치에서 패킷 30만 개를 7회 보낸 중앙값입니다.</p>
+<table>
+<thead>
+<tr>
+<th>제어 경로 (관측 보고 1회)</th>
+<th>CLI</th>
+<th>rtnetlink / eBPF</th>
+<th>비율</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>qdisc 조회</td>
+<td>1327.7 us</td>
+<td>30.8 us</td>
+<td>1/43</td>
+</tr>
+<tr>
+<td>Uplink 규칙 조회 (<code>iptables -S</code> 대 맵 read-back)</td>
+<td>952.9 us</td>
+<td>20.6 us</td>
+<td>1/46</td>
+</tr>
+<tr>
+<td>Downlink 분류기 적용·검증 (Model 4개)</td>
+<td>7925.6 us</td>
+<td>26.7 us</td>
+<td>1/297</td>
+</tr>
+<tr>
+<td>Uplink 분류기 적용·검증 (Model 4개)</td>
+<td>8389.7 us</td>
+<td>32.0 us</td>
+<td>1/262</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>패킷 경로 (패킷당 추가 비용, Model 15개)</th>
+<th>u32 필터</th>
+<th>eBPF</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>마지막 Model 목적지</td>
+<td>+164.7 ns</td>
+<td>+29.7 ns</td>
+</tr>
+<tr>
+<td>Model이 아닌 목적지</td>
+<td>+186.1 ns</td>
+<td>+63.8 ns</td>
+</tr>
+</tbody>
+</table>
+<p>u32 필터는 순서대로 검사하므로 Model 수에 따라 비용이 늘고, eBPF 프로그램은 맵 조회 한 번입니다(커널 안에서 실행당 약 51 ns, Model 수와 무관). Model이 4개일 때는 차이가 측정 잡음 안에 있습니다. 결과는 하드웨어와 커널에 따라 다르므로 대상 장비에서 직접 측정하세요.</p>
 <h3 id="simulator">Simulator와 실제 서비스의 구분<a class="headerlink" href="#simulator" title="Permanent link">&para;</a></h3>
 <p>Web, SimulatorControl, 외부 무선 Simulator와 비교용 송수신 워커는 <strong>QoS 설명을 위한
 Simulator 구성</strong>입니다. 실제 서비스에서는 이들을 필수 구성으로 배포하지 않습니다.
@@ -1357,20 +1443,21 @@ Manager에 접근할 수 있도록 동일 호스트의 loopback을 공유하는 
 <li>대역폭 제어는 호스트가 <strong>라우팅해서 WAN bridge로 넣는</strong> 트래픽에 적용됩니다. 모뎀(업링크)에서 들어온 패킷이 호스트 라우팅을 거쳐 WAN bridge로 가도록 경로와 방화벽(FORWARD 허용)을 준비하세요.</li>
 <li>QoS Manager는 Podman을 허용 목록(<code>podman_guard.rs</code>)을 거쳐서만 호출합니다. 허용하는 것은 컨테이너·네트워크 조회와 네트워크 생성·연결·해제이고, 컨테이너 생성·시작·삭제는 거부합니다. 워크로드는 NodeAgent만 만듭니다. 이 허용 목록은 Manager 프로세스 안에서 코드로 지켜지므로 Manager가 Podman 소켓을 직접 마운트해야 합니다.</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># qos-network-manager (Model 네트워크 공간에 들어가기 위해 --pid=host, Podman 소켓 마운트)</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="na">PULLPIRI_QOS_NODE</span><span class="o">=</span><span class="s">vehicle-node-01</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="na">PULLPIRI_QOS_LISTEN</span><span class="o">=</span><span class="s">127.0.0.1:50093</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="na">PULLPIRI_QOS_PODMAN_SOCKET</span><span class="o">=</span><span class="s">/run/podman/podman.sock</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="c1"># ActionController / 관측 보고자</span>
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="na">PULLPIRI_QOS_ENDPOINT</span><span class="o">=</span><span class="s">http://127.0.0.1:50093</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># qos-network-manager (Model 네트워크 공간에 들어가기 위해 --pid=host, Podman 소켓 마운트,</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="c1"># CAP_BPF는 이미지에 eBPF 분류기가 있을 때만 설치 스크립트가 추가)</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="na">PULLPIRI_QOS_NODE</span><span class="o">=</span><span class="s">vehicle-node-01</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="na">PULLPIRI_QOS_LISTEN</span><span class="o">=</span><span class="s">127.0.0.1:50093</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="na">PULLPIRI_QOS_PODMAN_SOCKET</span><span class="o">=</span><span class="s">/run/podman/podman.sock</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="c1"># ActionController / 관측 보고자</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="na">PULLPIRI_QOS_ENDPOINT</span><span class="o">=</span><span class="s">http://127.0.0.1:50093</span>
 </code></pre></div>
 <p><strong>차량 Network의 인터넷 출구 (권장 사항)</strong></p>
 <p>차량 Network(Podman 기본 네트워크)에는 NAT로 인터넷에 나가는 경로가 남아 있어, WAN을 선언하지 않은 Model도 QoS 없이 인터넷에 접근할 수 있습니다. 운영 환경에서는 노드 방화벽으로 기본 네트워크에서 모뎀 방향으로 나가는 트래픽을 차단하는 것을 권장합니다.</p>
-<h3 id="_4">실제 수요·진행량과 가용 용량 연결<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h3>
+<h3 id="_5">실제 수요·진행량과 가용 용량 연결<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h3>
 <p>Simulator의 CONFIG·모의 시계 대신 실제 서비스가 원본 송신 수요, 누적 수신 바이트와
 완료까지 남은 시간을 보고해야 합니다. Deadline에는 다운로드 목표와 실제 업무 기한에
 맞춘 <code>secondsLeft</code>가 필요합니다. Web이 없어도 동작하도록 노드 로컬 보고자를 구성하고,
-등록된 Model 전체를 포함한 <code>ReportObservations</code> 배치를 갱신하세요.</p>
+Deadline Model 전체를 포함한 <code>ReportObservations</code> 배치를 갱신하세요. 다른 Model은 생략할 수 있습니다. 생략한 Model은 보고값에 따른 수요 보정을 받지 않고, 운영자가 <code>kind: Network</code>의 <code>wanQoS</code>에 선언한 <code>targetBandwidthMbps</code>가 수요가 됩니다. 목표를 선언하지 않았다면 수요를 알 수 없는 상태(saturated)로 처리합니다. 5초 관측 만료는 Deadline Model이 등록된 동안에만 적용합니다.</p>
 <p>무선 링크 대역은 4G/5G 모뎀이 RI, DL/UL MCS, 할당받은 PRB, BLER을 바탕으로 방향별(Downlink/Uplink) 최대 링크 대역을
 추정해 1초 주기로 보고하는 구성이 전제입니다. <code>wanIf</code> 인터페이스 뒤에 여러 링크를 묶었다면 보고값은 묶인 링크 전체의 합산 용량이어야 합니다. 모뎀 쪽 추정과 보고는 배포 환경이 구현해야 하는 항목이며, 이 문서는 보고
 형식만 정의합니다. 신뢰할 수 있는 제공자가 <code>PULLPIRI_QOS_CAPACITY_FILE</code>이 가리키는 파일에
@@ -1379,7 +1466,7 @@ Manager에 접근할 수 있도록 동일 호스트의 loopback을 공유하는 
 제공자가 없으면 등록이 거부되고, 보고가 10초 넘게 끊기면 노서비스로 판단해 등록과 재배분을 거부합니다.
 Model별 <code>minBandwidthMbps</code>는 관측 용량 안에서의 하한이며 용량에 더해지지 않습니다. 커널 계획에는 최소 양수 예산을 쓰므로 용량 0을 완전한 차단으로
 해석하면 안 됩니다. 단절 처리와 차량 신호의 유효성 검증은 배포 시스템의 책임입니다.</p>
-<h3 id="_5">링크 용량 보고 형식<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h3>
+<h3 id="_6">링크 용량 보고 형식<a class="headerlink" href="#_6" title="Permanent link">&para;</a></h3>
 <p>제공자는 <code>PULLPIRI_QOS_CAPACITY_FILE</code>이 가리키는 파일에 JSON 객체 하나를 쓰고, 1초마다 다시 씁니다.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="p">{</span><span class="nt">&quot;downlinkCapacityMbps&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">85</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;uplinkCapacityMbps&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">30</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;observedUnixMs&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1796700000000</span><span class="p">}</span>
 </code></pre></div>
@@ -1417,7 +1504,7 @@ Model별 <code>minBandwidthMbps</code>는 관측 용량 안에서의 하한이�
 <li>Manager는 매번 파일 전체를 읽습니다. 쓰는 도중의 파일을 읽지 않도록 임시 파일을 같은 디렉터리에 쓴 뒤 <code>rename</code>하는 방식으로 쓰기를 권장합니다. 권장 사항이며 Manager가 강제하지는 않습니다.</li>
 <li>컨테이너 설치: 설치 스크립트가 호스트 디렉터리 <code>/run/pullpiri-qos/network</code>를 <code>/observations</code>로(읽기 전용) 마운트하고 <code>PULLPIRI_QOS_CAPACITY_FILE=/observations/capacity.json</code>을 설정하므로, 제공자는 호스트의 <code>/run/pullpiri-qos/network/capacity.json</code>에 씁니다.</li>
 </ul>
-<h3 id="_6">배포 전 검증<a class="headerlink" href="#_6" title="Permanent link">&para;</a></h3>
+<h3 id="_7">배포 전 검증<a class="headerlink" href="#_7" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Manager당 WAN Network 1개, WAN에 연결된 Model 최대 15개를 지원합니다. IPv6와 Model당 다중 WAN은 지원하지 않습니다.</li>
 <li>워크로드 준비 상태, 실제 패킷 경로, WAN 연결·IP 분류, 커널 readback과 수신 카운터를 함께 검증하세요. <code>verified</code>만으로 성능 성공을 판단하지 않습니다.</li>
@@ -1443,8 +1530,8 @@ Model별 <code>minBandwidthMbps</code>는 관측 용량 안에서의 하한이�
 </tr>
 <tr>
 <td>분류 기준</td>
-<td>목적지 IP = Model WAN IP</td>
-<td>출발지 IP = Model WAN IP (NAT 전 iptables <code>CLASSIFY</code>)</td>
+<td>목적지 IP = Model WAN IP (eBPF)</td>
+<td>출발지 IP = Model WAN IP (NAT 전, eBPF)</td>
 </tr>
 <tr>
 <td>예산</td>
@@ -1501,13 +1588,14 @@ Model별 <code>minBandwidthMbps</code>는 관측 용량 안에서의 하한이�
 - 거부되는 경우: 방향 구분 없는 기본 형식과 <code>downlink</code>/<code>uplink</code> 항목을 함께 쓰는 경우, <code>uplink</code> 아래 <code>downloadTargetBytes</code>(또는 <code>downlink</code> 아래 <code>uploadTargetBytes</code>), 목표 크기 없는 Deadline.
 - <code>wanQoS</code>를 생략하면 Downlink BestEffort만 등록됩니다.
 - 양쪽이 Deadline이면 관측 보고도 방향별로 해야 합니다.</p>
-<h3 id="_7">한계<a class="headerlink" href="#_7" title="Permanent link">&para;</a></h3>
+<h3 id="_8">한계<a class="headerlink" href="#_8" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Downlink는 실제 병목 뒤인 WAN bridge에서 제어</strong>하므로 TCP 혼잡 제어에 의존합니다. 관측 용량은 실제 링크 속도를 넘지 않아야 합니다.</li>
 <li><strong>Uplink</strong>는 <code>uplinkCapacityMbps</code>만 사용합니다(Downlink 값으로 대체하지 않음). Uplink 예산의 5%(최소 1 Mbps)는 호스트 DNS/NTP, Downlink 흐름의 TCP ACK 등 미분류 트래픽용으로 남깁니다.</li>
 <li><strong>노드당 <code>wanIf</code> 하나:</strong> 링크가 여럿이면 배포 환경이 bridge 등으로 묶어야 합니다. 묶인 링크에 흐름을 어떻게 나눌지는 QoS Manager 밖의 일이며, 링크 속도 차이가 크면 묶음 안에서 등급 순서가 흐트러질 수 있습니다. bridge나 bonding 장치에 건 큐는 실제 장비에서 확인하지 못했습니다. 데모는 veth 하나를 <code>wanIf</code>로 쓰고 있습니다.</li>
 <li>이미 root 큐가 있는 모뎀 인터페이스는 QoS Manager에 <code>PULLPIRI_QOS_REPLACE_ROOT_QDISC=true</code>를 설정하지 않으면 거부됩니다.</li>
-<li>호스트 <code>iptables</code> 백엔드(nft/legacy)가 QoS Manager 이미지(iptables 1.8.x nft)와 같아야 합니다.</li>
+<li>대체 경로(eBPF 분류기 없음)에서만: 호스트 <code>iptables</code> 백엔드(nft/legacy)가 QoS Manager 이미지(iptables 1.8.x nft)와 같아야 합니다.</li>
+<li>eBPF 분류기는 Ethernet + IPv4만 분류하며, 그 외 패킷은 기본 band로 갑니다.</li>
 <li>Podman API v4 libpod(CNI)를 가정합니다. Netavark 기반 호스트는 확인하지 못했습니다.</li>
 </ul>
 

@@ -311,6 +311,15 @@
 </a>
 </li>
 <li class="md-nav__item">
+<a class="md-nav__link" href="#kernel-control">
+<span class="md-ellipsis">
+      
+        Kernel control
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
 <a class="md-nav__link" href="#privilege-boundary">
 <span class="md-ellipsis">
       
@@ -361,7 +370,7 @@ For configuration and usage, see <a href="../../../../guides/network-qos/">Netwo
 <tr>
 <td><code>qos-network-manager</code></td>
 <td><code>src/player/qosnetworkmanager/src/main.rs</code></td>
-<td>Node-local gRPC server. Calculates allocation and applies Linux <code>tc</code>/<code>iptables</code> rules</td>
+<td>Node-local gRPC server. Calculates allocation and applies it to the Linux kernel through rtnetlink and eBPF (the <code>tc</code>/<code>iptables</code> CLI is only a fallback)</td>
 </tr>
 <tr>
 <td>Podman allow list</td>
@@ -380,18 +389,27 @@ For configuration and usage, see <a href="../../../../guides/network-qos/">Netwo
     AC[ActionController] -- RegisterModel / RemoveModel --&gt; QM[qos-network-manager]
     REP[Observation reporter] -- ReportObservations --&gt; QM
     QM -- allow list --&gt; PM[Podman]
-    QM -- tc / iptables --&gt; K[Linux kernel]
+    QM -- rtnetlink / eBPF maps --&gt; K[Linux kernel]
 </code></pre>
 <ul>
-<li>Downlink: PRIO + per-flow TBF on the WAN bridge, matched by destination Model WAN IP.</li>
-<li>Uplink: PRIO + TBF on the modem interface, classified by iptables <code>CLASSIFY</code> before source NAT.</li>
+<li>Downlink: PRIO + per-flow TBF on the WAN bridge, classified by destination Model WAN IP in an eBPF program on the bridge egress.</li>
+<li>Uplink: PRIO + TBF on the modem interface, classified before source NAT: an eBPF program on the bridge ingress marks the packet by source Model WAN IP and a second one on the modem egress selects the band from the mark.</li>
 <li>One <code>wanIf</code> per node: several links (for example Wi-Fi and 5G) are bundled by the deployment behind one interface such as a bridge, and the modem reports the total capacity of the bundle.</li>
+</ul>
+<h2 id="kernel-control">Kernel control<a class="headerlink" href="#kernel-control" title="Permanent link">¶</a></h2>
+<ul>
+<li>No child processes: qdiscs, classes, statistics and the default route of a Model network namespace are handled over rtnetlink (<code>netlink.rs</code>). The namespace is joined with <code>setns</code> on a dedicated thread.</li>
+<li>Classification is done by tc eBPF programs (<code>ebpf/</code>, <code>bpf.rs</code>). They look up the Model WAN IP in a map and set <code>skb-&gt;priority</code>, which selects the PRIO band directly. The manager rewrites only the map entries that changed and reads them back to verify.</li>
+<li>Attach prefers TCX and falls back to a clsact <code>cls_bpf</code> filter when the kernel rejects it. The mode in use is reported as <code>classifierAttach</code> in the QoS state.</li>
+<li>Fallback: if the eBPF object was not built, BPF is not permitted, or <code>PULLPIRI_QOS_CLASSIFIER=cli</code> is set, the manager keeps using <code>tc filter</code> (Downlink) and iptables <code>CLASSIFY</code> (Uplink) (<code>classifierAttach: cli</code>).</li>
+<li><code>ReportObservations</code> must cover every Deadline Model. A Model left out of a report gets no offered-demand adjustment: its demand is the <code>targetBandwidthMbps</code> the operator declared in <code>wanQoS</code> on the <code>kind: Network</code>, or unknown (treated as saturated) when no target was declared. The 5 s observation expiry applies only while a Deadline Model is registered.</li>
 </ul>
 <h2 id="privilege-boundary">Privilege boundary<a class="headerlink" href="#privilege-boundary" title="Permanent link">¶</a></h2>
 <p>The manager holds the Podman socket, so the limit on what it may call is enforced in code
 by the allow list (<code>podman_guard.rs</code>) rather than by a separate process. It needs host network
-administration (<code>tc</code>, <code>iptables</code>, Model network namespaces) but never creates, starts or
-deletes containers; workload lifecycle stays with NodeAgent.</p>
+administration (rtnetlink, eBPF programs and maps, Model network namespaces; <code>tc</code>/<code>iptables</code> only in the fallback) but never creates, starts or
+deletes containers; workload lifecycle stays with NodeAgent.
+Loading the eBPF classifiers needs <code>CAP_BPF</code> in addition to <code>CAP_NET_ADMIN</code>. The install script adds it only when the <code>qos-network-manager</code> in the image contains the classifiers.</p>
 </article>
 </div>
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>

@@ -132,7 +132,7 @@ def verify(args, node, endpoint):
     check('Each Model has a WAN IP', all(ips.values()), str(ips))
     bridge = json.loads(run('podman', 'network', 'inspect', WAN['name']))[0].get('network_interface', '')
     tc_down = run('tc', 'qdisc', 'show', 'dev', bridge, check_rc=False)
-    check('Downlink prio/TBF queue on the WAN bridge', 'prio 7a:' in tc_down and 'tbf' in tc_down, bridge)
+    check('Downlink HTB + fq_codel queue on the WAN bridge', 'htb 7a:' in tc_down and 'fq_codel' in tc_down, bridge)
     # The eBPF classifier reports itself in the policy; the CLI fallback is checked through tc filters.
     down_policy = down.get('policy') or {}
     up_policy = (down.get('uplink') or {}).get('policy') or {}
@@ -144,7 +144,7 @@ def verify(args, node, endpoint):
         hexes = [''.join(f'{int(p):02x}' for p in ip.split('.')) for ip in ips.values() if ip]
         check('Downlink classifiers match each Model WAN IP', hexes and all(h in filters for h in hexes))
     tc_up = run('tc', 'qdisc', 'show', 'dev', WAN['wanIf'], check_rc=False)
-    check('Uplink prio/TBF queue on the modem interface', 'prio 7b:' in tc_up and 'tbf' in tc_up)
+    check('Uplink HTB + fq_codel queue on the modem interface', 'htb 7b:' in tc_up and 'fq_codel' in tc_up)
     if up_policy.get('classifier') == 'ebpf-model-wan-ip':
         attach = up_policy.get('classifierAttach')
         check('Uplink eBPF classifier attached (tcx or cls_bpf)', attach in ('tcx', 'cls_bpf'), str(attach))
@@ -160,8 +160,8 @@ def verify(args, node, endpoint):
     check('Release: no registrations remain', wait(lambda: (lambda s: s if empty(s) else None)(state(args.client)), 60))
     check('Release: Uplink CLASSIFY rules removed',
           'pullpiri-qos-uplink' not in run('iptables', '-t', 'mangle', '-S', 'POSTROUTING', check_rc=False))
-    check('Release: queues removed', 'prio 7a:' not in run('tc', 'qdisc', 'show', 'dev', bridge, check_rc=False)
-          and 'prio 7b:' not in run('tc', 'qdisc', 'show', 'dev', WAN['wanIf'], check_rc=False))
+    check('Release: queues removed', 'htb 7a:' not in run('tc', 'qdisc', 'show', 'dev', bridge, check_rc=False)
+          and 'htb 7b:' not in run('tc', 'qdisc', 'show', 'dev', WAN['wanIf'], check_rc=False))
 
 
 def main():

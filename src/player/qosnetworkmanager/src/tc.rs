@@ -2,9 +2,12 @@
 * SPDX-FileCopyrightText: Copyright 2026 LG Electronics Inc.
 * SPDX-License-Identifier: Apache-2.0
 */
-//! Kernel side of the QoS Manager: PRIO/TBF queues and WAN-IP classifiers on the host WAN bridge.
+//! Kernel side of the QoS Manager: HTB classes with fq_codel leaves and WAN-IP classifiers on the host WAN bridge.
 use crate::allocation::{allocate, BandwidthRequest, PACKET_OVERHEAD_ALLOWANCE};
-use crate::observation::{reconcile_with_feedback, DeliveryFeedback, ObservationBatch};
+use crate::borrowing::ClassInfo;
+use crate::observation::{
+    reconcile_with_feedback, DeadlineDetail, DeliveryFeedback, ObservationBatch,
+};
 use crate::ModelRegistration;
 use common::spec::artifact::network::qos::types::{Direction, QosLevel};
 use serde_json::{json, Value};
@@ -58,7 +61,7 @@ pub(crate) fn level_rank(level: QosLevel) -> usize {
         QosLevel::BestEffort => 3,
     }
 }
-// PRIO serves lower bands first: place higher QoS levels in earlier bands, keeping registration order within a level.
+// Higher QoS levels take earlier slots (HTB class minors), keeping registration order within a level.
 pub(crate) fn level_slots(
     registrations: &BTreeMap<String, ModelRegistration>,
     previous: &BTreeMap<String, usize>,
@@ -132,22 +135,27 @@ pub(crate) fn unclassified_reserve(direction: Direction, budget: u32) -> u32 {
         0
     }
 }
-// Use independent PRIO/TBF leaves to avoid cross-flow token blocking.
-// Represent zero allocation as 1,000 bytes/s without changing TCP windows.
-pub(crate) fn tbf_rates(allocations: &[f64], budget: u32) -> Result<Vec<u64>, String> {
+// Guaranteed HTB rates per Model class; idle capacity is borrowed by other classes up to their ceil.
+/// Rate (kbit/s) of a class that has no allocation: 8 KB/s. It is not a guarantee. It keeps a preempted TCP
+/// flow alive (about 5 full-size segments per second) so its congestion control still sees ACKs and can
+/// recover quickly when capacity returns; at 1 KB/s a single segment needs 1.5 s and BBR may stay stuck.
+pub(crate) const PREEMPTED_FLOOR_KBIT: u64 = 64;
+
+// Represent zero allocation as the preempted floor (8 KB/s) without changing TCP windows.
+pub(crate) fn htb_rates(allocations: &[f64], budget: u32) -> Result<Vec<u64>, String> {
     let mut rates: Vec<u64> = allocations
         .iter()
-        .map(|a| ((*a * 1000.0).floor() as u64).max(8))
+        .map(|a| ((*a * 1000.0).floor() as u64).max(PREEMPTED_FLOOR_KBIT))
         .collect();
     let available = u64::from(budget) * 1000;
     let mut excess = (rates.iter().sum::<u64>() + 1).saturating_sub(available);
     for rate in rates.iter_mut().rev() {
-        let reduction = excess.min(rate.saturating_sub(8));
+        let reduction = excess.min(rate.saturating_sub(PREEMPTED_FLOOR_KBIT));
         *rate -= reduction;
         excess -= reduction;
     }
     if excess != 0 {
-        return Err("Budget cannot accommodate the per-flow 1KB/s floors".into());
+        return Err("Budget cannot accommodate the per-flow 8KB/s floors".into());
     }
     // Use only idle approved capacity for packet overhead; never inflate a saturated budget.
     let spare = available.saturating_sub(rates.iter().sum::<u64>() + 1);
@@ -165,34 +173,111 @@ pub(crate) fn tbf_rates(allocations: &[f64], budget: u32) -> Result<Vec<u64>, St
     Ok(rates)
 }
 
-pub(crate) fn verify_tbf(qdisc: &Value, rate_kbit: u64) -> Result<(), String> {
-    let rate = qdisc["options"]["rate"]
-        .as_u64()
-        .or_else(|| qdisc["rate"].as_u64());
-    if qdisc["kind"] != "tbf" || rate != Some(rate_kbit * 125) {
-        return Err("Kernel TBF rate differs from planned settings".into());
+/// Policy ceiling (kbit/s) of a Model class: the most it may ever borrow. The adaptive controller
+/// (`borrowing.rs`) decides how much of it is granted right now.
+///
+/// * Emergency / Realtime / BestEffort: the declared `targetBandwidthMbps` plus the packet-overhead allowance
+///   (the kernel rate counts headers, the target counts payload), or the whole budget without a target.
+/// * Deadline (load balancing): only the rate its deadline needs (`control_mbps` plus overhead), so it does not
+///   starve BestEffort; once complete it keeps just its floor.
+pub(crate) fn htb_cap_kbit(
+    r: &ModelRegistration,
+    rate_kbit: u64,
+    budget_kbit: u64,
+    detail: Option<&DeadlineDetail>,
+) -> u64 {
+    let with_overhead =
+        |mbps: f64| (mbps * 1000.0 * (1.0 + PACKET_OVERHEAD_ALLOWANCE)).ceil() as u64;
+    let target_cap = r.qos.target_bandwidth_mbps.map_or(budget_kbit, |t| {
+        with_overhead(f64::from(t)).min(budget_kbit)
+    });
+    let cap = match (r.qos.level, detail) {
+        (QosLevel::Deadline, Some(d)) if d.complete => rate_kbit,
+        (QosLevel::Deadline, Some(d)) => with_overhead(d.control_mbps).min(target_cap),
+        _ => target_cap,
+    };
+    cap.max(rate_kbit).min(budget_kbit.max(rate_kbit))
+}
+
+/// Planned HTB class: guaranteed `rate`, borrowing limit `ceil` (kbit/s) and borrowing order `prio`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ClassPlan {
+    pub rate: u64,
+    pub ceil: u64,
+    pub prio: u32,
+}
+
+/// Compare a kernel class with its plan, including the parent it hangs under (`7a:` means `7a:0`).
+pub(crate) fn verify_htb(class: &Value, plan: &ClassPlan, parent: &str) -> Result<(), String> {
+    // A class directly below the qdisc (`7a:`) reports its parent as `root`.
+    let parent_ok = if parent.ends_with(':') {
+        class["parent"] == "root" || class["parent"] == format!("{parent}0")
+    } else {
+        class["parent"] == parent
+    };
+    if class["rate"].as_u64() != Some(plan.rate * 125)
+        || class["ceil"].as_u64() != Some(plan.ceil * 125)
+        || class["prio"].as_u64() != Some(u64::from(plan.prio))
+        || !parent_ok
+    {
+        return Err("Kernel HTB class differs from planned settings".into());
     }
     Ok(())
 }
 
-pub(crate) fn apply_tbf(
-    r: &ModelRegistration,
-    class: &str,
-    handle: &str,
-    rate: u64,
-    existing: &[Value],
-) -> Result<(), String> {
-    let found = existing
+/// Whether `class` has exactly the planned fq_codel leaf.
+fn has_fq_codel_leaf(queues: &[Value], class: &str, handle: &str) -> bool {
+    queues
         .iter()
-        .find(|q| q["parent"] == class && q["handle"] == handle);
-    if found.is_some_and(|q| verify_tbf(q, rate).is_ok()) {
+        .any(|q| q["parent"] == class && q["handle"] == handle && q["kind"] == "fq_codel")
+}
+
+/// Create or change one HTB class; a leaf class also gets its own fq_codel queue (AQM + per-flow fairness).
+/// Every step is checked against the kernel first, so a partly applied earlier run is repaired.
+pub(crate) fn apply_htb_class(
+    r: &ModelRegistration,
+    parent: &str,
+    class: &str,
+    plan: ClassPlan,
+    leaf: Option<&str>,
+    classes: &[Value],
+    queues: &[Value],
+) -> Result<(), String> {
+    let found = classes.iter().find(|c| c["classId"] == class);
+    let leaf_ok = leaf.is_none_or(|handle| has_fq_codel_leaf(queues, class, handle));
+    if leaf_ok && found.is_some_and(|c| verify_htb(c, &plan, parent).is_ok()) {
         return Ok(());
     }
-    if found.is_some_and(|q| q["kind"] != "tbf") {
-        return Err("Non-owned leaf queue".into());
-    }
     authorize(r)?;
-    crate::netlink::tbf_leaf(r.device(), class, handle, rate, found.is_some())
+    crate::netlink::htb_class(r.device(), parent, class, plan.rate, plan.ceil, plan.prio)?;
+    match leaf {
+        Some(handle) if !leaf_ok => crate::netlink::fq_codel_leaf(r.device(), class, handle),
+        _ => Ok(()),
+    }
+}
+
+/// Whether `existing` holds a PRIO root left by an earlier version of this Manager: the root has our handle and
+/// every queue below it carries one of our leaf handles (`100:`..`10e:` per slot, `999:` unclassified).
+pub(crate) fn is_legacy_prio_root(existing: &[Value], major: &str) -> bool {
+    let root = existing.iter().any(|q| {
+        q["kind"] == "prio" && q["handle"] == format!("{major}:") && q["parent"] == "root"
+    });
+    let ours = |q: &Value| {
+        q["handle"].as_str().is_some_and(|h| {
+            h == "999:"
+                || h.strip_suffix(':')
+                    .and_then(|x| u32::from_str_radix(x, 16).ok())
+                    .is_some_and(|v| (0x100..0x10f).contains(&v))
+        })
+    };
+    root && existing
+        .iter()
+        .filter(|q| {
+            q["parent"]
+                .as_str()
+                .is_some_and(|p| p.starts_with(&format!("{major}:")))
+        })
+        .all(ours)
 }
 // Preserve valid classifiers across capacity-only updates. `ips[slot]` is the Model WAN IP (0 = free slot).
 pub(crate) fn classifier_commands(device: &str, existing: &str, ips: &[u32]) -> Vec<String> {
@@ -301,6 +386,37 @@ pub(crate) fn apply(
     }
     result
 }
+/// Write only the ceilings the adaptive controller changed (in-place `change` of the HTB class, no CLI, no
+/// capacity re-plan) and read each one back. A ceiling counts as applied only after the readback matches.
+/// Returns the number of classes written.
+pub(crate) fn apply_ceil_updates(r: &ModelRegistration) -> Result<usize, String> {
+    let (d, h) = (r.device(), r.handle());
+    let changes = crate::borrowing::pending_changes(d);
+    if changes.is_empty() {
+        return Ok(0);
+    }
+    authorize(r)?;
+    let parent = format!("{h}:{:x}", crate::netlink::HTB_PARENT_MINOR);
+    for c in &changes {
+        crate::netlink::htb_class(d, &parent, &c.class, c.rate_kbit, c.ceil_kbit, c.prio)?;
+    }
+    let classes = crate::netlink::class_json(d)?;
+    for c in &changes {
+        let found = classes
+            .iter()
+            .find(|k| k["classId"] == c.class)
+            .ok_or("Missing HTB class")?;
+        let plan = ClassPlan {
+            rate: c.rate_kbit,
+            ceil: c.ceil_kbit,
+            prio: c.prio,
+        };
+        verify_htb(found, &plan, &parent)?;
+        crate::borrowing::mark_applied(d, &c.class, c.ceil_kbit);
+    }
+    Ok(changes.len())
+}
+
 // Require both queue settings and classifier readback to match the approved scope.
 // Recompute Deadline demand from current observations and capacity, not old acceleration.
 fn apply_inner(
@@ -359,16 +475,26 @@ fn apply_inner(
     let plan = allocate(alloc, &input)?;
     authorize(first)?;
     let major = u16::from_str_radix(h, 16).map_err(|e| e.to_string())?;
-    if !crate::netlink::has_prio_root(d, major)? {
+    if !crate::netlink::has_htb_root(d, major)? {
+        let existing = crate::netlink::qdisc_json(d)?;
+        // A PRIO root of an earlier version of this Manager is recognised by its handle and leaf handles and
+        // removed without opt-in; any other root queue needs the operator opt-in.
+        let legacy = is_legacy_prio_root(&existing, h);
         let foreign = crate::netlink::has_foreign_root(d)?;
-        // A real modem interface usually has a default root queue; replacing it is an explicit operator opt-in.
-        if foreign && std::env::var("PULLPIRI_QOS_REPLACE_ROOT_QDISC").as_deref() != Ok("true") {
+        if foreign
+            && !legacy
+            && std::env::var("PULLPIRI_QOS_REPLACE_ROOT_QDISC").as_deref() != Ok("true")
+        {
             return Err("Non-owned egress queue exists; set PULLPIRI_QOS_REPLACE_ROOT_QDISC=true to replace it".into());
         }
-        crate::netlink::prio_root(d, major, foreign)?;
+        if legacy {
+            crate::netlink::del_qdisc(d, "root", &format!("{h}:"))?;
+        }
+        crate::netlink::htb_root(d, major, foreign && !legacy)?;
     }
-    let before: Vec<Value> = crate::netlink::qdisc_json(d)?;
-    let rates = tbf_rates(
+    let queues_before: Vec<Value> = crate::netlink::qdisc_json(d)?;
+    let classes_before: Vec<Value> = crate::netlink::class_json(d)?;
+    let rates = htb_rates(
         &plan
             .allocations
             .iter()
@@ -380,17 +506,82 @@ fn apply_inner(
     let unclassified = (u64::from(budget) * 1000)
         .saturating_sub(rates.iter().sum::<u64>())
         .max(1);
-    apply_tbf(first, &format!("{h}:10"), "999:", unclassified, &before)?;
+    // Parent class = the whole budget; every Model class below it guarantees its rate and borrows idle capacity.
+    let root = format!("{h}:");
+    let parent = format!("{h}:{:x}", crate::netlink::HTB_PARENT_MINOR);
+    let whole = u64::from(budget) * 1000;
+    let total = ClassPlan {
+        rate: whole,
+        ceil: whole,
+        prio: 0,
+    };
+    apply_htb_class(
+        first,
+        &root,
+        &parent,
+        total,
+        None,
+        &classes_before,
+        &queues_before,
+    )?;
+    // Unclassified traffic (DNS, NTP, TCP ACKs) borrows last, after every QoS level, and keeps an open ceiling.
+    let default_class = format!("{h}:{:x}", crate::netlink::HTB_DEFAULT_MINOR);
+    let default_plan = ClassPlan {
+        rate: unclassified,
+        ceil: whole.max(unclassified),
+        prio: 4,
+    };
+    apply_htb_class(
+        first,
+        &parent,
+        &default_class,
+        default_plan,
+        Some("999:"),
+        &classes_before,
+        &queues_before,
+    )?;
+    // Policy caps (declared target, Deadline need) go to the adaptive controller, which decides how much
+    // of each cap is open right now.
+    let infos: Vec<ClassInfo> = registrations
+        .values()
+        .zip(&plan.allocations)
+        .enumerate()
+        .map(|(position, (r, a))| ClassInfo {
+            class: format!("{h}:{:x}", 1 + slots[&r.model_id]),
+            model: r.model_id.clone(),
+            rank: level_rank(r.qos.level) as u8,
+            rate_kbit: rates[position],
+            cap_kbit: htb_cap_kbit(r, rates[position], whole, details.get(&r.model_id)),
+            guaranteed: a.allocated_mbps > 0.0,
+        })
+        .collect();
+    crate::borrowing::plan(d, first.direction, whole, infos.clone());
+    let mut planned = Vec::new();
     let mut allocations = Vec::new();
     for (position, (r, a)) in registrations.values().zip(&plan.allocations).enumerate() {
         let index = slots[&r.model_id];
         let class = format!("{h}:{:x}", 1 + index);
         let handle = format!("{:x}:", 0x100 + index);
-        apply_tbf(first, &class, &handle, rates[position], &before)?;
         let priority = level_rank(r.qos.level);
+        let class_plan = ClassPlan {
+            rate: rates[position],
+            ceil: crate::borrowing::ceil(d, &class).unwrap_or(rates[position]),
+            prio: priority as u32,
+        };
+        apply_htb_class(
+            first,
+            &parent,
+            &class,
+            class_plan,
+            Some(&handle),
+            &classes_before,
+            &queues_before,
+        )?;
+        planned.push((class.clone(), class_plan, handle));
         allocations.push(json!({"model":r.model_id,"level":r.qos.level,"minBandwidthMbps":r.qos.min_bandwidth_mbps,
             "wanIp":r.ip.to_string(),"demandMbps":a.demand_mbps,"demandKnown":a.demand_mbps.is_some(),
             "classId":class,"allocatedMbps":a.allocated_mbps,"kernelRateMbps":rates[position] as f64/1000.0,
+            "kernelCeilMbps":class_plan.ceil as f64/1000.0,"policyCapMbps":infos[position].cap_kbit as f64/1000.0,
             "overheadAllowanceMbps":(rates[position] as f64/1000.0-a.allocated_mbps).max(0.0),
             "unmetMinimumMbps":a.unmet_minimum_mbps,"priorityRank":priority}));
     }
@@ -437,24 +628,34 @@ fn apply_inner(
             &ips,
         )?;
     }
+    // Read the kernel back: the common parent class, every Model class and the unclassified class with their
+    // parents and rates, and the exact fq_codel leaf handle below each leaf class.
+    let classes: Vec<Value> = crate::netlink::class_json(d)?;
     let queues: Vec<Value> = crate::netlink::qdisc_json(d)?;
-    for (a, rate) in allocations.iter().zip(&rates) {
-        let leaf = queues
+    let find = |id: &str| {
+        classes
             .iter()
-            .find(|q| q["parent"] == a["classId"])
-            .ok_or("Missing TBF leaf")?;
-        verify_tbf(leaf, *rate)?;
+            .find(|c| c["classId"] == id)
+            .ok_or("Missing HTB class")
+    };
+    verify_htb(find(&parent)?, &total, &root)?;
+    for (class, class_plan, handle) in &planned {
+        verify_htb(find(class)?, class_plan, &parent)?;
+        if !has_fq_codel_leaf(&queues, class, handle) {
+            return Err("Missing fq_codel leaf".into());
+        }
     }
-    let default_leaf = queues
-        .iter()
-        .find(|q| q["parent"] == format!("{h}:10"))
-        .ok_or("Missing unclassified TBF leaf")?;
-    verify_tbf(default_leaf, unclassified)?;
+    verify_htb(find(&default_class)?, &default_plan, &parent)?;
+    if !has_fq_codel_leaf(&queues, &default_class, "999:") {
+        return Err("Missing fq_codel leaf".into());
+    }
+    // The kernel confirmed every ceiling (read back above): only now the controller treats them as applied.
+    crate::borrowing::commit(d);
     // Expose verified settings separately from actual transmission success.
     Ok(
         json!({"budgetMbps":budget,"degraded":plan.degraded,"allocations":allocations,"verified":true,"unclassifiedMbps":unclassified as f64/1000.0,"reservedUnclassifiedMbps":reserve,
         "deadlineDetails":details,"settingsVerified":true,
-        "scheduler":"prio-tbf","classifiersVerified":true,"capacitySource":"wan-network-budget-capped-by-observed-capacity","classifier":if ebpf {"ebpf-model-wan-ip"} else if first.direction==Direction::Uplink {"model-wan-ip-source-classify"} else {"model-wan-ip"},"classifierAttach":if ebpf {crate::bpf::mode()} else {"cli"},"direction":first.direction}),
+        "scheduler":"htb-fq_codel","borrowing":crate::borrowing::summary(d),"classifiersVerified":true,"capacitySource":"wan-network-budget-capped-by-observed-capacity","classifier":if ebpf {"ebpf-model-wan-ip"} else if first.direction==Direction::Uplink {"model-wan-ip-source-classify"} else {"model-wan-ip"},"classifierAttach":if ebpf {crate::bpf::mode()} else {"cli"},"direction":first.direction}),
     )
 }
 
@@ -648,27 +849,137 @@ mod tests {
             10.0
         );
     }
+    fn with_target(mut r: ModelRegistration, target: Option<u32>) -> ModelRegistration {
+        r.requirements.qos.target_bandwidth_mbps = target;
+        r
+    }
+    fn detail(control: f64, complete: bool) -> DeadlineDetail {
+        DeadlineDetail {
+            remaining_bytes: 1,
+            seconds_left: 10.0,
+            required_mbps: control,
+            complete,
+            control_mbps: control,
+            recent_goodput_mbps: None,
+            delivery_efficiency: 1.0,
+            at_risk: false,
+        }
+    }
     #[test]
-    fn tbf_floor_is_budgeted_without_borrowing() {
-        let rates = tbf_rates(&[7.0, 1.0, 0.0, 0.0], 8).unwrap();
-        assert_eq!(rates[2..], [8, 8]);
+    fn htb_floor_is_budgeted() {
+        let rates = htb_rates(&[7.0, 1.0, 0.0, 0.0], 8).unwrap();
+        assert_eq!(rates[2..], [PREEMPTED_FLOOR_KBIT, PREEMPTED_FLOOR_KBIT]);
         assert!(rates.iter().sum::<u64>() + 1 <= 8000);
-        assert!(tbf_rates(&vec![0.0; 126], 1).is_err());
-        assert!(verify_tbf(&json!({"kind":"tbf","options":{"rate":1000}}), 8).is_ok());
-        assert!(verify_tbf(&json!({"kind":"tbf","options":{"rate":125}}), 8).is_err());
+        assert!(htb_rates(&vec![0.0; 126], 1).is_err());
+        // 15 floors of 64 kbit/s (960) still fit the smallest 1 Mbit/s budget, 16 do not.
+        assert!(htb_rates(&vec![0.0; 15], 1).is_ok());
+        assert!(htb_rates(&vec![0.0; 16], 1).is_err());
+        assert_eq!(PREEMPTED_FLOOR_KBIT, 64, "8 KB/s, not 1 KB/s");
+    }
+    #[test]
+    fn policy_cap_follows_target_deadline_need_and_overhead() {
+        let budget = 30_000;
+        // Declared target plus 6 % packet overhead, never above the budget; no target: the whole budget.
+        let rt = with_target(fixture("rt", "Realtime", 0, 1), Some(15));
+        assert_eq!(htb_cap_kbit(&rt, 3_000, budget, None), 15_900);
+        let big = with_target(fixture("rt", "Realtime", 0, 1), Some(100));
+        assert_eq!(htb_cap_kbit(&big, 3_000, budget, None), budget);
+        let open = with_target(fixture("be", "BestEffort", 0, 2), None);
+        assert_eq!(htb_cap_kbit(&open, 3_000, budget, None), budget);
+        // A cap never drops below the guaranteed rate.
+        let small = with_target(fixture("rt", "Realtime", 0, 1), Some(1));
+        assert_eq!(htb_cap_kbit(&small, 3_000, budget, None), 3_000);
+        // Deadline: only the rate its deadline needs (+6 %), not its 80 Mbit ceiling; complete: just the floor.
+        let dl = with_target(fixture("dl", "Deadline", 0, 3), Some(80));
+        assert_eq!(
+            htb_cap_kbit(&dl, 8, budget, Some(&detail(16.0, false))),
+            16_960
+        );
+        assert_eq!(htb_cap_kbit(&dl, 8, budget, Some(&detail(16.0, true))), 8);
+        assert_eq!(
+            htb_cap_kbit(&dl, 8, budget, Some(&detail(200.0, false))),
+            budget
+        );
+        // Before the first observation Deadline is bounded by its target like any other class.
+        assert_eq!(htb_cap_kbit(&dl, 8, budget, None), budget);
+    }
+    #[test]
+    fn readback_checks_rate_ceil_prio_and_parent() {
+        let plan = ClassPlan {
+            rate: 8,
+            ceil: 16,
+            prio: 2,
+        };
+        let class = json!({"rate":1000,"ceil":2000,"prio":2,"parent":"7a:20"});
+        assert!(verify_htb(&class, &plan, "7a:20").is_ok());
+        assert!(verify_htb(
+            &json!({"rate":125,"ceil":2000,"prio":2,"parent":"7a:20"}),
+            &plan,
+            "7a:20"
+        )
+        .is_err());
+        assert!(verify_htb(
+            &json!({"rate":1000,"ceil":2000,"prio":0,"parent":"7a:20"}),
+            &plan,
+            "7a:20"
+        )
+        .is_err());
+        assert!(
+            verify_htb(&class, &plan, "7a:30").is_err(),
+            "wrong parent class"
+        );
+        // The class below the qdisc reports `root` (the kernel's TC_H_ROOT); `7a:0` is accepted as well.
+        let top = json!({"rate":1000,"ceil":2000,"prio":2,"parent":"root"});
+        assert!(verify_htb(&top, &plan, "7a:").is_ok());
+        assert!(verify_htb(
+            &json!({"rate":1000,"ceil":2000,"prio":2,"parent":"7a:0"}),
+            &plan,
+            "7a:"
+        )
+        .is_ok());
+        assert!(
+            verify_htb(&class, &plan, "7a:").is_err(),
+            "a nested class is not a top class"
+        );
+    }
+    #[test]
+    fn leaf_must_have_the_planned_handle() {
+        let queues = vec![json!({"kind":"fq_codel","handle":"102:","parent":"7a:3"})];
+        assert!(has_fq_codel_leaf(&queues, "7a:3", "102:"));
+        assert!(!has_fq_codel_leaf(&queues, "7a:3", "103:"));
+        // The kernel's default pfifo (handle 0:) on a bare class is not our leaf.
+        let bare = vec![json!({"kind":"pfifo","handle":"0:","parent":"7a:3"})];
+        assert!(!has_fq_codel_leaf(&bare, "7a:3", "102:"));
+    }
+    #[test]
+    fn only_our_own_prio_root_is_replaced_without_opt_in() {
+        let ours = vec![
+            json!({"kind":"prio","handle":"7a:","parent":"root"}),
+            json!({"kind":"tbf","handle":"100:","parent":"7a:1"}),
+            json!({"kind":"tbf","handle":"999:","parent":"7a:10"}),
+        ];
+        assert!(is_legacy_prio_root(&ours, "7a"));
+        // Same root handle, but a queue below it that this Manager never creates.
+        let mut foreign = ours.clone();
+        foreign.push(json!({"kind":"pfifo","handle":"5:","parent":"7a:2"}));
+        assert!(!is_legacy_prio_root(&foreign, "7a"));
+        // Another kind of root with our handle is not legacy.
+        let htb = vec![json!({"kind":"htb","handle":"7a:","parent":"root"})];
+        assert!(!is_legacy_prio_root(&htb, "7a"));
+        assert!(!is_legacy_prio_root(&[], "7a"));
     }
     #[test]
     fn overhead_uses_only_spare_budget_and_keeps_zero_floor() {
         assert_eq!(
-            tbf_rates(&[7.0, 15.0, 30.0, 0.0], 87).unwrap(),
-            [7420, 15900, 31800, 8]
+            htb_rates(&[7.0, 15.0, 30.0, 0.0], 87).unwrap(),
+            [7420, 15900, 31800, PREEMPTED_FLOOR_KBIT]
         );
         for budget in 1..=100 {
-            let rates = tbf_rates(&[7.0, 15.0, 30.0, 0.0], budget).unwrap();
+            let rates = htb_rates(&[7.0, 15.0, 30.0, 0.0], budget).unwrap();
             assert!(rates.iter().sum::<u64>() + 1 <= u64::from(budget) * 1000);
-            assert_eq!(rates[3], 8);
+            assert_eq!(rates[3], PREEMPTED_FLOOR_KBIT);
         }
-        let rates = tbf_rates(&[7.0, 15.0, 30.0], 52).unwrap();
+        let rates = htb_rates(&[7.0, 15.0, 30.0], 52).unwrap();
         assert_eq!(rates, [7000, 15000, 29999]);
     }
     fn ip(n: u8) -> u32 {

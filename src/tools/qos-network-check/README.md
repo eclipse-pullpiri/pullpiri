@@ -9,8 +9,8 @@ Pullpiri node (API Server, ActionController, NodeAgent) and the QoS Manager.
 1. QoS Manager is reachable, idle and reports no error.
 2. Two Models (Emergency, BestEffort) on a `networkType: wan` Network register in **Downlink and Uplink**.
 3. Downlink bands follow the level (Emergency before BestEffort); each Model has a WAN IP.
-4. Downlink `prio/tbf` queue exists on the WAN bridge and the Model IP classifier is in place (eBPF attached via `tcx` or `cls_bpf`; with the CLI fallback, per-Model `tc filter` entries).
-5. Uplink `prio/tbf` queue exists on the modem interface and the classifier is in place (eBPF, or iptables `CLASSIFY` rules with the CLI fallback).
+4. Downlink `htb` + `fq_codel` queue exists on the WAN bridge and the Model IP classifier is in place (eBPF attached via `tcx` or `cls_bpf`; with the CLI fallback, per-Model `tc filter` entries).
+5. Uplink `htb` + `fq_codel` queue exists on the modem interface and the classifier is in place (eBPF, or iptables `CLASSIFY` rules with the CLI fallback).
 6. After `terminate`, registrations, CLASSIFY rules and queues are gone.
 
 ## Run

@@ -4,10 +4,13 @@
 */
 //! tc classifiers that replace the `tc filter u32` (Downlink) and iptables `CLASSIFY` (Uplink) rules.
 //!
-//! The PRIO qdisc skips its filters when `TC_H_MAJ(skb->priority)` equals its own handle and uses
-//! `TC_H_MIN(skb->priority) - 1` as the band. clsact egress runs before the qdisc, so setting
-//! `skb->priority` here is enough. Unmatched traffic is left untouched and falls to the default band
-//! through the priomap (class `<major>:10`), exactly like the former matchall filter.
+//! The HTB qdisc looks at `skb->priority` before it runs its filters: when `TC_H_MAJ(skb->priority)` is its own
+//! handle and `<major>:<minor>` is an existing leaf class (`htb_classify()` -> `htb_find()`), the packet is
+//! enqueued into that class directly. A priority that names no valid leaf class falls through to the filters
+//! and then to the class given by HTB `default` (class `<major>:10`, set in `htb_root()`). The classifier runs
+//! at the TCX egress hook (or clsact `cls_bpf` when TCX is not available), which is before the qdisc, so
+//! setting `skb->priority` here is enough. Unmatched traffic is left untouched and therefore lands in the
+//! default class. The class minor is `slot + 1`; `<major>:10` is reserved for unclassified traffic.
 //!
 //! * `downlink_egress`  (WAN bridge egress): destination Model WAN IP -> `7a:<slot+1>`.
 //! * `uplink_ingress`   (WAN bridge ingress, before the modem SNAT): source Model WAN IP -> `skb->mark`.

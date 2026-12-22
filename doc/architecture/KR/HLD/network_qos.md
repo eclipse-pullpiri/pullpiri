@@ -30,14 +30,15 @@ flowchart LR
     QM -- rtnetlink / eBPF 맵 --> K[Linux 커널]
 ```
 
-- Downlink: WAN bridge의 PRIO + 흐름별 TBF. 목적지 Model WAN IP를 bridge egress의 eBPF 프로그램으로 분류합니다.
-- Uplink: 모뎀 인터페이스의 PRIO + TBF. 출발지 NAT 전에 분류하며, bridge ingress의 eBPF 프로그램이 출발지 Model WAN IP로 패킷에 mark를 달고 모뎀 egress의 eBPF 프로그램이 mark로 band를 고릅니다.
+- Downlink: WAN bridge의 HTB + Model별 fq_codel 리프. 목적지 Model WAN IP를 bridge egress의 eBPF 프로그램으로 분류합니다.
+- Uplink: 모뎀 인터페이스의 HTB + fq_codel. 출발지 NAT 전에 분류하며, bridge ingress의 eBPF 프로그램이 출발지 Model WAN IP로 패킷에 mark를 달고 모뎀 egress의 eBPF 프로그램이 mark로 HTB class를 고릅니다.
+- 대여: Model class는 배분된 속도를 보장하고, 쓰지 않는 보장 대역폭은 적응형 제어기(유지 시간, 안전 여유, 즉시 회수)가 커널 class 카운터만 보고 하위 class에 빌려 줍니다. 자세한 내용은 네트워크 QoS 가이드를 보세요.
 - 노드당 `wanIf` 하나: Wi-Fi와 5G처럼 링크가 여럿이면 배포 환경이 bridge 등 하나의 인터페이스로 묶고, 모뎀은 묶음 전체의 합산 용량을 보고합니다.
 
 ## 커널 제어
 
 - 자식 프로세스를 만들지 않습니다. qdisc, class, 통계, Model network namespace의 기본 경로는 rtnetlink(`netlink.rs`)로 처리합니다. namespace 진입은 전용 스레드에서 `setns`로 합니다.
-- 분류는 tc eBPF 프로그램(`ebpf/`, `bpf.rs`)이 합니다. Model WAN IP를 맵에서 찾아 `skb->priority`를 설정하면 PRIO band가 바로 정해집니다. Manager는 바뀐 맵 항목만 다시 쓰고 읽어서 검증합니다.
+- 분류는 tc eBPF 프로그램(`ebpf/`, `bpf.rs`)이 합니다. Model WAN IP를 맵에서 찾아 `skb->priority`를 설정하면 HTB leaf class가 바로 정해집니다. Manager는 바뀐 맵 항목만 다시 쓰고 읽어서 검증합니다.
 - attach는 TCX를 먼저 시도하고, 커널이 거부하면 clsact `cls_bpf` 필터로 넘어갑니다. 사용한 방식은 QoS 상태의 `classifierAttach`로 보고합니다.
 - 대체 경로: eBPF 오브젝트가 빌드되지 않았거나, BPF 권한이 없거나, `PULLPIRI_QOS_CLASSIFIER=cli`이면 기존 `tc filter`(Downlink)와 iptables `CLASSIFY`(Uplink)를 그대로 사용합니다(`classifierAttach: cli`).
 - `ReportObservations`는 Deadline Model 전체를 포함해야 하며, 다른 Model은 생략할 수 있습니다. 생략한 Model은 보고값에 따른 수요 보정을 받지 않고, 운영자가 `kind: Network`의 `wanQoS`에 선언한 `targetBandwidthMbps`가 수요가 됩니다. 목표를 선언하지 않았다면 수요를 알 수 없는 상태(saturated)로 처리합니다. 5초 관측 만료는 Deadline Model이 등록된 동안에만 적용합니다.

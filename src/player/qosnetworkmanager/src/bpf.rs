@@ -198,7 +198,7 @@ impl State {
 type Hook = (&'static str, String, TcAttachType);
 
 // Map and hooks of one lane. Downlink shapes the WAN bridge egress; Uplink marks on the bridge ingress
-// (before the modem SNAT) and sets the PRIO band on the modem egress.
+// (before the modem SNAT) and sets the HTB class on the modem egress.
 fn lane(r: &ModelRegistration) -> (&'static str, Vec<Hook>) {
     match r.direction {
         Direction::Downlink => (
@@ -314,18 +314,15 @@ mod tests {
         assert!(s.attached.is_empty());
     }
 
-    // Sends real packets through lo: the Model IP must land in its own PRIO band, others in the default band.
+    // Sends real packets through lo: the Model IP must land in its own HTB class, others in the default band.
     #[test]
     #[ignore]
     fn kernel_classifies_packets_into_the_model_band() {
-        use crate::netlink::{class_bytes, prio_root, tbf_leaf};
+        use crate::netlink::{class_bytes, htb_tree};
         let Loaded::Ready(mut s) = load() else {
             panic!("eBPF classifiers could not be loaded");
         };
-        prio_root("lo", 0x7a, false).unwrap();
-        for (class, handle) in [("7a:1", "100:"), ("7a:3", "102:"), ("7a:10", "999:")] {
-            tbf_leaf("lo", class, handle, 800_000, false).unwrap();
-        }
+        htb_tree("lo", 0x7a, &[1, 3, 0x10], 800_000).unwrap();
         s.attach("downlink_egress", "lo", TcAttachType::Egress)
             .unwrap();
         let wanted = desired(&[(Ipv4Addr::new(127, 0, 0, 2), 2)]);
@@ -371,20 +368,20 @@ mod tests {
     #[test]
     #[ignore]
     fn kernel_classifies_forwarded_uplink_packets_behind_snat() {
-        use crate::netlink::{class_bytes, prio_root, tbf_leaf};
+        use crate::netlink::{class_bytes, htb_tree};
         // Named netns live in the shared /run/netns, so remove leftovers before and after the test.
         struct Cleanup;
         impl Drop for Cleanup {
             fn drop(&mut self) {
                 let _ = std::process::Command::new("sh")
-                    .args(["-c", "ip netns del ct; ip netns del net"])
+                    .args(["-c", "ip netns del ct; ip netns del net; while iptables -D FORWARD -i br0 -o wan0 -j ACCEPT -m comment --comment pullpiri-qos-test; do :; done; while iptables -D FORWARD -i wan0 -o br0 -j ACCEPT -m comment --comment pullpiri-qos-test; do :; done"])
                     .output();
             }
         }
         let _cleanup = Cleanup;
         drop(
             std::process::Command::new("sh")
-                .args(["-c", "ip netns del ct; ip netns del net"])
+                .args(["-c", "ip netns del ct; ip netns del net; while iptables -D FORWARD -i br0 -o wan0 -j ACCEPT -m comment --comment pullpiri-qos-test; do :; done; while iptables -D FORWARD -i wan0 -o br0 -j ACCEPT -m comment --comment pullpiri-qos-test; do :; done"])
                 .output(),
         );
         sh("ip netns add ct; ip netns add net
@@ -396,14 +393,13 @@ mod tests {
             ip netns exec net sh -c 'ip link set lo up; ip addr add 192.168.50.2/24 dev wan1; ip link set wan1 up'
             echo 1 > /proc/sys/net/ipv4/ip_forward
             for f in all default br0 wan0; do echo 0 > /proc/sys/net/ipv4/conf/$f/rp_filter; done
-            iptables -t nat -A POSTROUTING -o wan0 -j MASQUERADE");
+            iptables -t nat -A POSTROUTING -o wan0 -j MASQUERADE
+            iptables -I FORWARD 1 -i br0 -o wan0 -j ACCEPT -m comment --comment pullpiri-qos-test
+            iptables -I FORWARD 1 -i wan0 -o br0 -j ACCEPT -m comment --comment pullpiri-qos-test");
         let Loaded::Ready(mut s) = load() else {
             panic!("eBPF classifiers could not be loaded");
         };
-        prio_root("wan0", 0x7b, false).unwrap();
-        for (class, handle) in [("7b:1", "100:"), ("7b:3", "102:"), ("7b:10", "999:")] {
-            tbf_leaf("wan0", class, handle, 800_000, false).unwrap();
-        }
+        htb_tree("wan0", 0x7b, &[1, 3, 0x10], 800_000).unwrap();
         s.attach("uplink_ingress", "br0", TcAttachType::Ingress)
             .unwrap();
         s.attach("uplink_egress", "wan0", TcAttachType::Egress)

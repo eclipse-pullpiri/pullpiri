@@ -30,14 +30,15 @@ flowchart LR
     QM -- rtnetlink / eBPF maps --> K[Linux kernel]
 ```
 
-- Downlink: PRIO + per-flow TBF on the WAN bridge, classified by destination Model WAN IP in an eBPF program on the bridge egress.
-- Uplink: PRIO + TBF on the modem interface, classified before source NAT: an eBPF program on the bridge ingress marks the packet by source Model WAN IP and a second one on the modem egress selects the band from the mark.
+- Downlink: HTB + per-Model fq_codel leaves on the WAN bridge, classified by destination Model WAN IP in an eBPF program on the bridge egress.
+- Uplink: HTB + fq_codel on the modem interface, classified before source NAT: an eBPF program on the bridge ingress marks the packet by source Model WAN IP and a second one on the modem egress selects the HTB class from the mark.
+- Borrowing: each Model class guarantees its allocated rate; idle guaranteed capacity is lent to lower classes by an adaptive controller (hold time, safety margin, immediate reclaim) that reads only the kernel class counters. See the network QoS guide.
 - One `wanIf` per node: several links (for example Wi-Fi and 5G) are bundled by the deployment behind one interface such as a bridge, and the modem reports the total capacity of the bundle.
 
 ## Kernel control
 
 - No child processes: qdiscs, classes, statistics and the default route of a Model network namespace are handled over rtnetlink (`netlink.rs`). The namespace is joined with `setns` on a dedicated thread.
-- Classification is done by tc eBPF programs (`ebpf/`, `bpf.rs`). They look up the Model WAN IP in a map and set `skb->priority`, which selects the PRIO band directly. The manager rewrites only the map entries that changed and reads them back to verify.
+- Classification is done by tc eBPF programs (`ebpf/`, `bpf.rs`). They look up the Model WAN IP in a map and set `skb->priority`, which selects the HTB leaf class directly. The manager rewrites only the map entries that changed and reads them back to verify.
 - Attach prefers TCX and falls back to a clsact `cls_bpf` filter when the kernel rejects it. The mode in use is reported as `classifierAttach` in the QoS state.
 - Fallback: if the eBPF object was not built, BPF is not permitted, or `PULLPIRI_QOS_CLASSIFIER=cli` is set, the manager keeps using `tc filter` (Downlink) and iptables `CLASSIFY` (Uplink) (`classifierAttach: cli`).
 - `ReportObservations` must cover every Deadline Model. A Model left out of a report gets no offered-demand adjustment: its demand is the `targetBandwidthMbps` the operator declared in `wanQoS` on the `kind: Network`, or unknown (treated as saturated) when no target was declared. The 5 s observation expiry applies only while a Deadline Model is registered.

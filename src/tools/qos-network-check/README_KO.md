@@ -9,8 +9,8 @@ ActionController, NodeAgent)와 QoS Manager만 있으면 됩니다.
 1. QoS Manager에 연결되고, 유휴 상태이며 오류가 없습니다.
 2. `networkType: wan` Network의 Model 2개(Emergency, BestEffort)가 **Downlink와 Uplink 양쪽**에 등록됩니다.
 3. Downlink band가 등급 순서(Emergency가 BestEffort보다 앞)이고, Model마다 WAN IP가 있습니다.
-4. WAN bridge에 Downlink `prio/tbf` 큐가 있고 Model IP 분류기가 적용됩니다(eBPF는 `tcx` 또는 `cls_bpf`로 attach, CLI 대체 경로에서는 Model별 `tc filter` 항목).
-5. 모뎀 인터페이스에 Uplink `prio/tbf` 큐가 있고 분류기가 적용됩니다(eBPF, CLI 대체 경로에서는 iptables `CLASSIFY` 규칙).
+4. WAN bridge에 Downlink `htb` + `fq_codel` 큐가 있고 Model IP 분류기가 적용됩니다(eBPF는 `tcx` 또는 `cls_bpf`로 attach, CLI 대체 경로에서는 Model별 `tc filter` 항목).
+5. 모뎀 인터페이스에 Uplink `htb` + `fq_codel` 큐가 있고 분류기가 적용됩니다(eBPF, CLI 대체 경로에서는 iptables `CLASSIFY` 규칙).
 6. `terminate` 후 등록, `CLASSIFY` 규칙, 큐가 모두 사라집니다.
 
 ## 실행

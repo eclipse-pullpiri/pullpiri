@@ -5,6 +5,7 @@
 //! QoS Manager: attaches Models to their `networkType: wan` Network and shapes traffic per Model WAN IP,
 //! with independent Downlink (WAN bridge) and Uplink (modem interface) lanes.
 mod allocation;
+mod borrowing;
 mod bpf;
 mod netlink;
 mod observation;
@@ -54,7 +55,7 @@ impl ModelRegistration {
             Direction::Uplink => &self.network.wan_if,
         }
     }
-    /// PRIO qdisc major handle per direction.
+    /// HTB qdisc major handle per direction.
     pub(crate) fn handle(&self) -> &'static str {
         match self.direction {
             Direction::Downlink => "7a",
@@ -127,7 +128,7 @@ impl Lane {
         let (d, h) = (old.device().to_string(), old.handle());
         tc::authorize(&old)?;
         let major = u16::from_str_radix(h, 16).map_err(|e| e.to_string())?;
-        if !netlink::has_prio_root(&d, major)? {
+        if !netlink::has_htb_root(&d, major)? {
             return Err("Owned queue disappeared; refusing destructive cleanup".into());
         }
         let slots = level_slots(&next, &self.slots)?;
@@ -144,6 +145,7 @@ impl Lane {
         }
         let plan = if next.is_empty() {
             netlink::del_qdisc(&d, "root", &format!("{h}:"))?;
+            borrowing::release(&d);
             if !bpf::release(&old)? && old.direction == Direction::Uplink {
                 tc::uplink_classifiers(&old, &[])?;
             }
@@ -163,12 +165,17 @@ impl Lane {
                 &self.feedback,
                 Some(budget),
             )?;
-            let queues: Vec<Value> = netlink::qdisc_json(&d)?;
-            // Bands are compacted by level; the last previously used band becomes free.
+            // Slots are compacted by level; the last previously used class becomes free. Deleting the class
+            // also releases its leaf qdisc in the kernel, so there is no separate qdisc step that could fail on a
+            // half-applied class (class without its fq_codel leaf). The class list is read first, so a class
+            // that is already gone is not an error and the registration is still released.
             let freed = next.len();
             let class = format!("{h}:{:x}", freed + 1);
-            if queues.iter().any(|q| q["parent"] == class) {
-                netlink::del_qdisc(&d, &class, &format!("{:x}:", 0x100 + freed))?;
+            if netlink::class_json(&d)?
+                .iter()
+                .any(|c| c["classId"] == class)
+            {
+                netlink::del_class(&d, &format!("{h}:{:x}", netlink::HTB_PARENT_MINOR), &class)?;
             }
             plan
         };
@@ -258,11 +265,14 @@ impl Lane {
         }
         tc::authorize(&r)?;
         let h = r.handle();
-        let counters = netlink::class_bytes(r.device())?;
+        let stats = netlink::class_stats(r.device())?;
+        let counters: BTreeMap<String, u64> =
+            stats.iter().map(|(k, v)| (k.clone(), v.bytes)).collect();
         let now = Instant::now();
         let mut flows = Vec::new();
         for r in self.registrations.values() {
             let class = format!("{h}:{:x}", 1 + self.slots[&r.model_id]);
+            let kernel = stats.get(&class);
             let bytes = *counters.get(&class).ok_or("Missing QoS class statistics")?;
             let throughput = if let Some((at, old)) = &self.previous {
                 let last = *old.get(&class).ok_or("Previous class counter missing")?;
@@ -274,9 +284,41 @@ impl Lane {
                 None
             };
             flows.push(json!({"model":r.model_id,"direction":r.direction,"wanIp":r.ip.to_string(),"level":r.qos.level,"bytes":bytes,"throughputMbps":throughput,
+                "lended":kernel.map(|k|k.lended),"borrowed":kernel.map(|k|k.borrowed),
                 "transmissionObserved":throughput.is_some_and(|v|v>0.0)}));
         }
         self.previous = Some((now, counters));
+        // Idle capacity is lent only while the guaranteed classes stay calm; when a ceiling has to change
+        // (lend more, or reclaim at once) the kernel plan is applied and read back again.
+        if borrowing::observe(r.device(), &stats) {
+            // Light path: change only the ceilings that moved. If it fails, the full plan is applied and
+            // read back again, which also repairs a half-applied state.
+            match tc::apply_ceil_updates(&r) {
+                Ok(_) => {
+                    self.snapshot["policy"]["borrowing"] = borrowing::summary(r.device());
+                    if let Some(allocs) = self.snapshot["policy"]["allocations"].as_array_mut() {
+                        for a in allocs {
+                            if let Some(cid) = a["classId"].as_str() {
+                                if let Some(ceil) = borrowing::ceil(r.device(), cid) {
+                                    a["kernelCeilMbps"] = json!(ceil as f64 / 1000.0);
+                                }
+                            }
+                        }
+                    }
+                }
+                Err(e) => {
+                    println!("QoS ceil update failed, applying the full plan: {e}");
+                    self.snapshot["policy"] = apply(
+                        &self.registrations,
+                        self.observation.as_ref(),
+                        &self.slots,
+                        &self.feedback,
+                        None,
+                    )?;
+                    self.snapshot["policy"]["planVersion"] = json!(self.version);
+                }
+            }
+        }
         self.snapshot["flows"] = json!(flows);
         self.snapshot["measurementUnixMs"] = json!(std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

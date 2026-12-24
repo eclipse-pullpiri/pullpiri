@@ -116,6 +116,7 @@ impl Tuning {
     }
 }
 
+#[derive(Clone)]
 struct Track {
     model: String,
     /// Currently counted as idle (may lend), with hysteresis.
@@ -129,6 +130,7 @@ struct Track {
     ceil_kbit: u64,
 }
 
+#[derive(Clone)]
 pub(crate) struct Controller {
     tuning: Tuning,
     infos: Vec<ClassInfo>,
@@ -454,51 +456,92 @@ impl Controller {
 }
 
 // One controller per shaped device, shared by the kernel plan (`tc::apply`) and the measurement tick.
-static REGISTRY: Mutex<BTreeMap<String, Controller>> = Mutex::new(BTreeMap::new());
+// A new plan is first computed on a staged copy and only becomes the active controller once the kernel has
+// confirmed it (`commit`); a failed apply discards it, so a rejected registration never leaves state behind.
+#[derive(Default)]
+struct Entry {
+    active: Option<Controller>,
+    staged: Option<Controller>,
+}
 
-fn registry() -> std::sync::MutexGuard<'static, BTreeMap<String, Controller>> {
+static REGISTRY: Mutex<BTreeMap<String, Entry>> = Mutex::new(BTreeMap::new());
+
+fn registry() -> std::sync::MutexGuard<'static, BTreeMap<String, Entry>> {
     REGISTRY.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// Compute the plan on a staged copy of the device's controller; nothing is active until `commit`.
 pub(crate) fn plan(device: &str, direction: Direction, budget_kbit: u64, infos: Vec<ClassInfo>) {
-    registry()
-        .entry(device.to_string())
-        .or_insert_with(|| Controller::new(direction))
-        .plan(Instant::now(), budget_kbit, infos);
+    let mut registry = registry();
+    let entry = registry.entry(device.to_string()).or_default();
+    let mut next = entry
+        .active
+        .clone()
+        .unwrap_or_else(|| Controller::new(direction));
+    next.plan(Instant::now(), budget_kbit, infos);
+    entry.staged = Some(next);
 }
 
+/// Throw away a staged plan the kernel did not accept.
+pub(crate) fn discard(device: &str) {
+    let mut registry = registry();
+    if let Some(e) = registry.get_mut(device) {
+        e.staged = None;
+        if e.active.is_none() {
+            registry.remove(device);
+        }
+    }
+}
+
+/// Ceiling of a class in the staged plan if there is one, otherwise in the active controller.
 pub(crate) fn ceil(device: &str, class: &str) -> Option<u64> {
-    registry().get(device).and_then(|c| c.ceil(class))
+    registry().get(device).and_then(|e| {
+        e.staged
+            .as_ref()
+            .or(e.active.as_ref())
+            .and_then(|c| c.ceil(class))
+    })
 }
 
 pub(crate) fn observe(device: &str, stats: &BTreeMap<String, ClassStat>) -> bool {
     registry()
         .get_mut(device)
+        .and_then(|e| e.active.as_mut())
         .is_some_and(|c| c.observe(Instant::now(), stats) || c.pending())
 }
 
 pub(crate) fn pending_changes(device: &str) -> Vec<ClassChange> {
     registry()
         .get(device)
+        .and_then(|e| e.active.as_ref())
         .map_or_else(Vec::new, Controller::pending_changes)
 }
 
 pub(crate) fn mark_applied(device: &str, class: &str, ceil_kbit: u64) {
-    if let Some(c) = registry().get_mut(device) {
+    if let Some(c) = registry().get_mut(device).and_then(|e| e.active.as_mut()) {
         c.mark_applied(class, ceil_kbit);
     }
 }
 
+/// The kernel confirmed the staged plan: it becomes the active controller and its ceilings count as applied.
 pub(crate) fn commit(device: &str) {
-    if let Some(c) = registry().get_mut(device) {
-        c.commit();
+    if let Some(e) = registry().get_mut(device) {
+        if let Some(staged) = e.staged.take() {
+            e.active = Some(staged);
+        }
+        if let Some(c) = e.active.as_mut() {
+            c.commit();
+        }
     }
 }
 
 pub(crate) fn summary(device: &str) -> Value {
-    registry()
-        .get(device)
-        .map_or(Value::Null, Controller::summary)
+    registry().get(device).map_or(Value::Null, |e| {
+        e.staged
+            .as_ref()
+            .or(e.active.as_ref())
+            .map_or(Value::Null, Controller::summary)
+    })
 }
 
 pub(crate) fn release(device: &str) {
@@ -1125,6 +1168,47 @@ mod tests {
             [0, 0, 0, 0],
         );
         assert!(!c.tracks["7a:1"].lending, "20 % does not start lending");
+    }
+
+    #[test]
+    fn a_staged_plan_is_not_active_until_the_kernel_confirmed_it() {
+        let dev = "test-stage-commit";
+        let infos = same_infos();
+        plan(dev, Direction::Downlink, 15_000, infos);
+        // Staged: visible to the apply that is in progress, but not to the measurement tick.
+        assert_eq!(ceil(dev, "7a:1"), Some(7_000));
+        assert!(pending_changes(dev).is_empty(), "nothing is active yet");
+        assert!(!observe(dev, &BTreeMap::new()));
+        commit(dev);
+        assert_eq!(ceil(dev, "7a:1"), Some(7_000));
+        assert!(
+            pending_changes(dev).is_empty(),
+            "committed ceilings are applied"
+        );
+        release(dev);
+        assert_eq!(ceil(dev, "7a:1"), None);
+    }
+
+    #[test]
+    fn a_rejected_plan_leaves_the_active_controller_untouched() {
+        let dev = "test-stage-discard";
+        plan(dev, Direction::Downlink, 15_000, same_infos());
+        commit(dev);
+        // A new Model whose registration the kernel rejects.
+        let mut bigger = same_infos();
+        bigger.push(info("7a:5", 3, 64, 15_000));
+        plan(dev, Direction::Downlink, 15_000, bigger);
+        assert_eq!(ceil(dev, "7a:5"), Some(64), "the apply in progress sees it");
+        discard(dev);
+        assert_eq!(ceil(dev, "7a:5"), None, "the rejected class is gone");
+        assert_eq!(ceil(dev, "7a:1"), Some(7_000), "the old plan is intact");
+        // A failed first plan leaves nothing behind.
+        let fresh = "test-stage-first";
+        plan(fresh, Direction::Uplink, 15_000, same_infos());
+        discard(fresh);
+        assert_eq!(ceil(fresh, "7a:1"), None);
+        assert!(summary(fresh).is_null());
+        release(dev);
     }
 
     #[test]

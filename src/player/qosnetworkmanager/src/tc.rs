@@ -140,22 +140,77 @@ pub(crate) fn unclassified_reserve(direction: Direction, budget: u32) -> u32 {
 /// flow alive (about 5 full-size segments per second) so its congestion control still sees ACKs and can
 /// recover quickly when capacity returns; at 1 KB/s a single segment needs 1.5 s and BBR may stay stuck.
 pub(crate) const PREEMPTED_FLOOR_KBIT: u64 = 64;
+/// Lowest floor (1 KB/s) a preempted class is ever reduced to on a very small budget.
+pub(crate) const PREEMPTED_FLOOR_MIN_KBIT: u64 = 8;
+/// Dynamic floor target: all preempted classes together should take about this share of the budget (percent), so
+/// that the floors of many preempted Models do not invert the priority on a small budget. The per-class floor is
+/// `budget x share / preempted classes`, limited to `PREEMPTED_FLOOR_MIN_KBIT` .. `PREEMPTED_FLOOR_KBIT`.
+/// The minimum wins over the share: with more than `10 % / 8 kbit` of the budget in classes (for example 1 Mbit with
+/// 13 or more preempted classes) the floors together exceed the share (14 classes: 112 kbit/s = 11.2 %).
+/// Contract: the preempted floors keep a TCP flow able to send and recover, and they are paid from the lowest QoS
+/// level first, so a higher level can still lose some of its allocation on a saturated budget.
+pub(crate) const PREEMPTED_FLOOR_BUDGET_PERCENT: u64 = 10;
 
-// Represent zero allocation as the preempted floor (8 KB/s) without changing TCP windows.
-pub(crate) fn htb_rates(allocations: &[f64], budget: u32) -> Result<Vec<u64>, String> {
+/// Per-class floor (kbit/s) for `preempted` classes without allocation on a budget of `budget_kbit`.
+pub(crate) fn preempted_floor_kbit(preempted: usize, budget_kbit: u64) -> u64 {
+    if preempted == 0 {
+        return PREEMPTED_FLOOR_KBIT;
+    }
+    (budget_kbit * PREEMPTED_FLOOR_BUDGET_PERCENT / 100 / preempted as u64)
+        .clamp(PREEMPTED_FLOOR_MIN_KBIT, PREEMPTED_FLOOR_KBIT)
+}
+
+// Represent zero allocation as the dynamic preempted floor (at most 8 KB/s) without changing TCP windows.
+// `ranks[i]` is the QoS level rank of class i (0 = highest). When the budget is saturated the floors are paid
+// by the lowest levels first, and within one level in proportion to what each class may still give up.
+pub(crate) fn htb_rates(
+    allocations: &[f64],
+    ranks: &[usize],
+    budget: u32,
+) -> Result<Vec<u64>, String> {
+    if allocations.len() != ranks.len() {
+        return Err("Missing QoS level rank for a class".into());
+    }
+    let available = u64::from(budget) * 1000;
+    let preempted = allocations
+        .iter()
+        .filter(|a| (**a * 1000.0).floor() as u64 == 0)
+        .count();
+    let floor = preempted_floor_kbit(preempted, available);
     let mut rates: Vec<u64> = allocations
         .iter()
-        .map(|a| ((*a * 1000.0).floor() as u64).max(PREEMPTED_FLOOR_KBIT))
+        .map(|a| ((*a * 1000.0).floor() as u64).max(floor))
         .collect();
-    let available = u64::from(budget) * 1000;
     let mut excess = (rates.iter().sum::<u64>() + 1).saturating_sub(available);
-    for rate in rates.iter_mut().rev() {
-        let reduction = excess.min(rate.saturating_sub(PREEMPTED_FLOOR_KBIT));
-        *rate -= reduction;
-        excess -= reduction;
+    let mut levels: Vec<usize> = ranks.to_vec();
+    levels.sort_unstable_by(|a, b| b.cmp(a));
+    levels.dedup();
+    for level in levels {
+        if excess == 0 {
+            break;
+        }
+        let group: Vec<usize> = (0..rates.len()).filter(|i| ranks[*i] == level).collect();
+        let reducible: u64 = group.iter().map(|i| rates[*i] - floor).sum();
+        let cut = excess.min(reducible);
+        if cut == 0 {
+            continue;
+        }
+        let mut left = cut;
+        for &i in &group {
+            let share =
+                (u128::from(cut) * u128::from(rates[i] - floor) / u128::from(reducible)) as u64;
+            rates[i] -= share;
+            left -= share;
+        }
+        for &i in &group {
+            let take = (rates[i] - floor).min(left);
+            rates[i] -= take;
+            left -= take;
+        }
+        excess -= cut;
     }
     if excess != 0 {
-        return Err("Budget cannot accommodate the per-flow 8KB/s floors".into());
+        return Err("Budget cannot accommodate the per-flow preempted floors".into());
     }
     // Use only idle approved capacity for packet overhead; never inflate a saturated budget.
     let spare = available.saturating_sub(rates.iter().sum::<u64>() + 1);
@@ -375,6 +430,12 @@ pub(crate) fn apply(
     budget_override: Option<u32>,
 ) -> Result<Value, String> {
     let result = apply_inner(registrations, observation, slots, feedback, budget_override);
+    if result.is_err() {
+        // The kernel did not accept the plan: the controller must not keep the staged classes.
+        if let Some(first) = registrations.values().next() {
+            crate::borrowing::discard(first.device());
+        }
+    }
     if !registrations.is_empty() {
         match &result {
             Ok(_) => println!(
@@ -499,6 +560,10 @@ fn apply_inner(
             .allocations
             .iter()
             .map(|a| a.allocated_mbps)
+            .collect::<Vec<_>>(),
+        &registrations
+            .values()
+            .map(|r| level_rank(r.qos.level))
             .collect::<Vec<_>>(),
         alloc,
     )?;
@@ -867,14 +932,52 @@ mod tests {
     }
     #[test]
     fn htb_floor_is_budgeted() {
-        let rates = htb_rates(&[7.0, 1.0, 0.0, 0.0], 8).unwrap();
+        let rates = htb_rates(&[7.0, 1.0, 0.0, 0.0], &[0, 1, 2, 3], 8).unwrap();
         assert_eq!(rates[2..], [PREEMPTED_FLOOR_KBIT, PREEMPTED_FLOOR_KBIT]);
         assert!(rates.iter().sum::<u64>() + 1 <= 8000);
-        assert!(htb_rates(&vec![0.0; 126], 1).is_err());
-        // 15 floors of 64 kbit/s (960) still fit the smallest 1 Mbit/s budget, 16 do not.
-        assert!(htb_rates(&vec![0.0; 15], 1).is_ok());
-        assert!(htb_rates(&vec![0.0; 16], 1).is_err());
+        assert!(htb_rates(&vec![0.0; 126], &vec![3; 126], 1).is_err());
+        // The dynamic floor shrinks to 1 KB/s, so 15 and 16 preempted classes fit the smallest 1 Mbit/s budget.
+        assert!(htb_rates(&[0.0; 15], &[3; 15], 1).is_ok());
+        assert!(htb_rates(&[0.0; 16], &[3; 16], 1).is_ok());
         assert_eq!(PREEMPTED_FLOOR_KBIT, 64, "8 KB/s, not 1 KB/s");
+    }
+    #[test]
+    fn dynamic_floor_is_capped_by_the_budget_share() {
+        // Plenty of budget: the full 8 KB/s floor.
+        assert_eq!(preempted_floor_kbit(3, 100_000), PREEMPTED_FLOOR_KBIT);
+        // Small budget: the floors together stay near 10 % of it, but a class never gets less than 1 KB/s,
+        // so the 10 % can be exceeded (14 classes on 1 Mbit: 112 kbit/s = 11.2 %).
+        assert_eq!(preempted_floor_kbit(14, 1_000), PREEMPTED_FLOOR_MIN_KBIT);
+        assert_eq!(preempted_floor_kbit(2, 1_000), 50);
+        assert_eq!(preempted_floor_kbit(0, 1_000), PREEMPTED_FLOOR_KBIT);
+    }
+    #[test]
+    fn small_budget_floors_do_not_invert_the_priority() {
+        // 1 Mbit/s, one Emergency class and 14 preempted ones: Emergency keeps almost all of it
+        // (a fixed 64 kbit/s floor left it only 103 kbit/s).
+        let mut allocations = vec![1.0];
+        allocations.extend([0.0; 14]);
+        let mut ranks = vec![0];
+        ranks.extend([3; 14]);
+        let rates = htb_rates(&allocations, &ranks, 1).unwrap();
+        assert!(rates[0] > 850, "Emergency got {}", rates[0]);
+        assert!(rates[1..].iter().all(|r| *r == PREEMPTED_FLOOR_MIN_KBIT));
+        assert!(rates.iter().sum::<u64>() < 1000);
+    }
+    #[test]
+    fn saturated_budget_is_trimmed_from_the_lowest_level_and_equally_within_a_level() {
+        // Two Emergency classes of one level are trimmed alike, whatever their order (model names).
+        let mut allocations = vec![0.5, 0.5];
+        allocations.extend([0.0; 13]);
+        let mut ranks = vec![0, 0];
+        ranks.extend([3; 13]);
+        let rates = htb_rates(&allocations, &ranks, 1).unwrap();
+        // The integer remainder (at most 1 kbit/s) is the only difference.
+        assert!(rates[0].abs_diff(rates[1]) <= 1, "{rates:?}");
+        // A lower level gives up its share first.
+        let rates = htb_rates(&[0.6, 0.6, 0.0], &[0, 3, 1], 1).unwrap();
+        assert!(rates[0] > rates[1], "{rates:?}");
+        assert!(rates.iter().sum::<u64>() < 1000);
     }
     #[test]
     fn policy_cap_follows_target_deadline_need_and_overhead() {
@@ -971,15 +1074,15 @@ mod tests {
     #[test]
     fn overhead_uses_only_spare_budget_and_keeps_zero_floor() {
         assert_eq!(
-            htb_rates(&[7.0, 15.0, 30.0, 0.0], 87).unwrap(),
+            htb_rates(&[7.0, 15.0, 30.0, 0.0], &[0, 1, 2, 3], 87).unwrap(),
             [7420, 15900, 31800, PREEMPTED_FLOOR_KBIT]
         );
         for budget in 1..=100 {
-            let rates = htb_rates(&[7.0, 15.0, 30.0, 0.0], budget).unwrap();
+            let rates = htb_rates(&[7.0, 15.0, 30.0, 0.0], &[0, 1, 2, 3], budget).unwrap();
             assert!(rates.iter().sum::<u64>() + 1 <= u64::from(budget) * 1000);
             assert_eq!(rates[3], PREEMPTED_FLOOR_KBIT);
         }
-        let rates = htb_rates(&[7.0, 15.0, 30.0], 52).unwrap();
+        let rates = htb_rates(&[7.0, 15.0, 30.0], &[0, 1, 2], 52).unwrap();
         assert_eq!(rates, [7000, 15000, 29999]);
     }
     fn ip(n: u8) -> u32 {

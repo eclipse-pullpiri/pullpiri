@@ -148,13 +148,13 @@ Realtime. Extra acceleration is allowed only after other Models' demand is
 met. A completed download releases its demand.
 
 Zero in this table means a payload target, not a strict traffic block: a class without
-allocation keeps an HTB rate of 8 KB/s (64 kbit/s) so small transfers can continue. These are
+allocation keeps an HTB rate of up to 8 KB/s (64 kbit/s; less on a very small budget, see "Preempted floor") so small transfers can continue. These are
 explanatory calculations, not measured performance or completion guarantees.
 
 ## Usage Notes
 
 Deadline adjusts bandwidth toward a completion deadline, but **completion by the deadline is not guaranteed**.
-A zero allocation retains a TCP maintenance floor of 8 KB/s (64 kbit/s) per class rather than blocking all traffic.
+A zero allocation retains a TCP maintenance floor of up to 8 KB/s (64 kbit/s) per class rather than blocking all traffic.
 The floor is not a guarantee; it only keeps a preempted TCP flow alive (see "Preempted floor" below).
 The current implementation classifies flows by the Model IPv4 WAN IP on one node-local WAN Network. Change QoS
 declarations by terminating and relaunching the Model. Throughput, latency, deadline
@@ -372,13 +372,31 @@ the real bottleneck: when a higher class slows down because of radio loss, HTB c
 
 ### Preempted floor
 
-A class without allocation (Deadline or BestEffort when capacity is short) is not blocked: its HTB rate is 8 KB/s
+A class without allocation (Deadline or BestEffort when capacity is short) is not blocked: its HTB rate is at most 8 KB/s
 (64 kbit/s, `PREEMPTED_FLOOR_KBIT`). At the former 1 KB/s one full-size segment needed about 1.5 s. In the simulator, a
 TCP BBR Deadline flow that stayed there for about 18 s (4G at the start) stayed near 0 Mbit after capacity returned in some
 runs (see Measurements). The floor is not a guarantee and is not lent. Whether a class is guaranteed does not depend on its
 kernel rate: the Manager passes `guaranteed = allocated_mbps > 0` per class, so a protected class that a tight budget trims
-down to the floor rate is still protected. With 15 preempted classes the floors use 960 kbit/s, which still fits the smallest
-1 Mbit budget; on such a link with many Models the floors take most of the budget (see Not verified).
+down to the floor rate is still protected.
+
+**Dynamic floor.** A fixed 64 kbit/s floor per class would let many preempted classes take most of a small budget (15
+classes use 960 kbit/s of a 1 Mbit budget and left an Emergency class about 103 kbit/s). The floor is therefore reduced:
+the per-class floor is `budget x 10 % / number of preempted classes`, limited to 1 KB/s (8 kbit/s,
+`PREEMPTED_FLOOR_MIN_KBIT`) .. 8 KB/s (64 kbit/s). **The 10 % is a target, not a hard limit:** the 1 KB/s minimum takes
+precedence, so with many preempted classes on a very small budget the floors together exceed it (14 classes on 1 Mbit:
+112 kbit/s = 11.2 %, 15 classes: 12.0 %). The floor reaches 8 KB/s from a budget of 2.56 Mbit with 4 preempted classes
+(6.4 Mbit with 10), so the default simulator scenario (8 Mbit budget, two preempted classes) is unchanged.
+When the budget is still saturated, the floors are paid for by the lowest QoS level first, and within one level in
+proportion to what each class can still give up. The order no longer depends on the Model names.
+The contract is: a preempted class keeps enough rate for a TCP flow to send and recover, and a higher level may still
+lose a small part of its allocation on a saturated budget; it is not guaranteed untouched. With a 1 Mbit budget, one
+Emergency class allocated 1 Mbit and 14 preempted classes, Emergency keeps 887 kbit/s (computed in a unit test, not
+measured with traffic).
+
+The controller state follows the same transaction rule as the kernel: a new plan is computed on a staged copy of the
+controller and becomes active only after the kernel read back every class. A rejected plan (for example a failed
+registration) is discarded and leaves the active controller unchanged. This protects the controller state only: classes
+or classifiers that were already written to the kernel before the failure are not rolled back; the next apply repairs them.
 
 | | Downlink | Uplink |
 |---|---:|---:|
@@ -464,7 +482,15 @@ through `SO_PRIORITY` (not through the eBPF classifier), `ceil` left open. Emerg
 - The thresholds listed under Adaptive borrowing and the 8 KB/s floor were measured only with the simulator runs above
   (few runs per condition, random capacity sequence). A second lab host reported that on a 1 Mbit budget with 15 Models the 14
   preempted floors (896 kbit/s) leave an Emergency class only about 103 kbit/s (about 90 % less than allocated); with 4 to 8
-  Models and 5 Mbit or more the effect was below about 11 %. This was not measured here, and a dynamic floor was not implemented.
+  Models and 5 Mbit or more the effect was below about 11 %. This was not measured here. The dynamic floor (see Preempted floor)
+  addresses it; it was checked by unit tests only. The simulator run (8 / 100 Mbit, 4 Models, PER 0 %) does not reach the range
+  where the floor drops below 8 KB/s, so it shows no regression but does not exercise the dynamic floor.
+- Below 8 KB/s the recovery of a preempted TCP flow is slower. In an isolated two-namespace test (HTB with an fq_codel leaf, a
+  1 Mbit budget, a preempted TCP flow at the floor while a higher UDP flow saturated the budget for 10 s, then the ceiling opened
+  to 900 kbit/s; receiver-side, 3 runs per condition) a flow at 1 KB/s needed 6 s to reach 300 kbit/s against 1 - 2 s at 8 KB/s,
+  and its mean receive rate over the next 18 s was about 20 % lower (641 - 699 against 816 - 874 kbit/s). TCP BBR and CUBIC behaved
+  alike, and every run recovered, so the BBR stall seen with the former 1 KB/s floor was not reproduced there. Whether a minimum
+  above 1 KB/s is better was not decided.
 - The simulator's own `container/Containerfile` builds the QoS Manager without nightly and `bpf-linker`, so it uses the
   fallback classifier; the product `containers/Dockerfile` builds the eBPF classifier. The eBPF classifier was checked with
   root kernel tests (not run in CI) and with three simulator runs (fixed 4G 15 / 5G 80 Mbit, PER 3 %, TCP BBR) of an image
